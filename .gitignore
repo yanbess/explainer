@@ -1,0 +1,41 @@
+# --- Gradle / сборка ---
+.gradle/
+.kotlin/
+build/
+**/build/
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+output-metadata.json
+
+# --- Локальные пути и секреты (НЕ коммитить) ---
+local.properties
+secrets.properties
+*.env
+.env*
+# ключи подписи
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+
+# --- IDE ---
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.claude/
+.fleet/
+
+# --- Логи и системные файлы ---
+*.log
+*.hprof
+.DS_Store
+Thumbs.db
+desktop.ini

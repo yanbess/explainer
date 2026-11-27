@@ -1,0 +1,10 @@
+-keepattributes *Annotation*, InnerClasses
+-keep,includedescriptorclasses class com.explainer.app.**$$serializer { *; }
+-keepclassmembers class com.explainer.app.** { *** Companion; }
+-keepclasseswithmembers class com.explainer.app.** { kotlinx.serialization.KSerializer serializer(...); }
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn com.google.errorprone.annotations.**
+-dontwarn javax.annotation.**

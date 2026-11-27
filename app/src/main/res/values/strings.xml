@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Explainer</string>
+    <string name="explain_action">Объяснить</string>
+    <string name="tile_label">Пузырь Explainer</string>
+</resources>
