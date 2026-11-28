@@ -24,7 +24,11 @@ object Prompts {
    Смысл и стиль не меняй: разговорную фразу не превращай в книжную, если она правильная.
    corrections — коротко по-русски перечисли, что исправлено, через «; » (например: «добавлены ударения: cómo, estás; добавлен знак ¿»). Если исправлять нечего — пустая строка. Для русского ввода опиши исправления только если в самом русском тексте была ошибка, мешающая понять смысл; иначе пустая строка.
    Слова в words и все примеры тоже пиши только в правильном написании.
-4. Все пояснения пиши ТОЛЬКО на русском языке. Без Markdown-разметки.
+4. Транскрипция (поля transcription у фразы, у каждого слова — для word, и у каждой формы — для form):
+   формат строго «/IPA/ · [чтение русскими буквами]», ударный гласный в русском чтении отмечай знаком ударения.
+   Пример для испанского: «/ˈko.mo esˈtas/ · [ко́мо эста́с]»; для английского: «/ˌhaʊ ɑːr ˈjuː/ · [ха́у а ю́]».
+   Для испанского используй нейтральное (кастильское) произношение.
+5. Все пояснения пиши ТОЛЬКО на русском языке. Без Markdown-разметки.
 
 Поля ответа:
 - translation: естественный перевод phrase на русский.
@@ -88,11 +92,11 @@ object Prompts {
     private const val EXAMPLE =
         """{"type":"object","additionalProperties":false,"required":["text","translation"],"properties":{"text":{"type":"string"},"translation":{"type":"string"}}}"""
     private const val FORM =
-        """{"type":"object","additionalProperties":false,"required":["label","form","example","translation"],"properties":{"label":{"type":"string"},"form":{"type":"string"},"example":{"type":"string"},"translation":{"type":"string"}}}"""
+        """{"type":"object","additionalProperties":false,"required":["label","form","transcription","example","translation"],"properties":{"label":{"type":"string"},"form":{"type":"string"},"transcription":{"type":"string"},"example":{"type":"string"},"translation":{"type":"string"}}}"""
     private const val WORD =
-        """{"type":"object","additionalProperties":false,"required":["word","lemma","partOfSpeech","meaning","usage","forms","examples"],"properties":{"word":{"type":"string"},"lemma":{"type":"string"},"partOfSpeech":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"forms":{"type":"array","items":$FORM},"examples":{"type":"array","items":$EXAMPLE}}}"""
+        """{"type":"object","additionalProperties":false,"required":["word","lemma","transcription","partOfSpeech","meaning","usage","forms","examples"],"properties":{"word":{"type":"string"},"transcription":{"type":"string"},"lemma":{"type":"string"},"partOfSpeech":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"forms":{"type":"array","items":$FORM},"examples":{"type":"array","items":$EXAMPLE}}}"""
     private const val SCHEMA =
-        """{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["detectedLanguage","targetLanguage","phrase","corrections","translation","meaning","usage","examples","words"],"properties":{"detectedLanguage":{"type":"string","enum":["es","en","ru","other"]},"targetLanguage":{"type":"string","enum":["es","en"]},"phrase":{"type":"string"},"corrections":{"type":"string"},"translation":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"examples":{"type":"array","items":$EXAMPLE},"words":{"type":"array","items":$WORD}}}}}"""
+        """{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["detectedLanguage","targetLanguage","phrase","transcription","corrections","translation","meaning","usage","examples","words"],"properties":{"detectedLanguage":{"type":"string","enum":["es","en","ru","other"]},"targetLanguage":{"type":"string","enum":["es","en"]},"phrase":{"type":"string"},"transcription":{"type":"string"},"corrections":{"type":"string"},"translation":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"examples":{"type":"array","items":$EXAMPLE},"words":{"type":"array","items":$WORD}}}}}"""
 
     private const val EXAMPLES_SCHEMA =
         """{"type":"json_schema","json_schema":{"name":"examples","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["examples"],"properties":{"examples":{"type":"array","items":$EXAMPLE}}}}}"""

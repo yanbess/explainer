@@ -96,6 +96,7 @@ fun LazyListScope.explanationItems(
                 }
                 SpeakButton { onSpeak(e.phrase) }
             }
+            Transcription(e.transcription, MaterialTheme.typography.bodyLarge)
             Spacer(Modifier.height(4.dp))
             SelectionContainer {
                 Text(e.translation, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
@@ -229,13 +230,14 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
         ) {
             Column(Modifier.weight(1f)) {
                 Text(w.word, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Accent)
+                Transcription(w.transcription, MaterialTheme.typography.bodyMedium)
                 val sub = listOfNotNull(
                     w.lemma.takeIf { it.isNotBlank() && !it.equals(w.word, ignoreCase = true) }?.let { "от «$it»" },
                     w.partOfSpeech.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, color = Muted, style = MaterialTheme.typography.bodySmall)
             }
-            SpeakButton { onSpeak(w.lemma.ifBlank { w.word }) }
+            SpeakButton { onSpeak(w.word.ifBlank { w.lemma }) }
             Icon(
                 if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                 contentDescription = if (expanded) "Свернуть" else "Развернуть",
@@ -265,14 +267,19 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
                                 SelectionContainer(Modifier.weight(1f)) {
                                     Text(f.form, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                                 }
-                                SpeakButton { onSpeak(f.example.ifBlank { f.form }) }
+                                SpeakButton { onSpeak(f.form) }
                             }
+                            Transcription(f.transcription, MaterialTheme.typography.bodySmall)
                             if (f.example.isNotBlank()) {
-                                SelectionContainer {
-                                    Column {
-                                        Text(f.example, fontStyle = FontStyle.Italic)
-                                        Text(f.translation, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                Spacer(Modifier.height(4.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    SelectionContainer(Modifier.weight(1f)) {
+                                        Column {
+                                            Text(f.example, fontStyle = FontStyle.Italic)
+                                            Text(f.translation, color = Muted, style = MaterialTheme.typography.bodySmall)
+                                        }
                                     }
+                                    SpeakButton { onSpeak(f.example) }
                                 }
                             }
                         }
@@ -289,6 +296,17 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
         }
     }
 }
+
+/** Транскрипция под строкой с 🔊: "/IPA/ · [по-русски]". Пусто (старые записи) — ничего не показываем. */
+@Composable
+private fun Transcription(text: String, style: androidx.compose.ui.text.TextStyle) {
+    if (text.isBlank()) return
+    SelectionContainer {
+        Text(text, style = style, color = TranscriptionColor, fontStyle = FontStyle.Normal)
+    }
+}
+
+private val TranscriptionColor = androidx.compose.ui.graphics.Color(0xFFB9A6F2)
 
 /** Ссылка «Ещё примеры»; во время загрузки — индикатор. */
 @Composable

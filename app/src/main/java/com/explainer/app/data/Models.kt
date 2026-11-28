@@ -29,6 +29,7 @@ data class Example(
 data class WordForm(
     val label: String = "",
     val form: String = "",
+    val transcription: String = "",
     val example: String = "",
     val translation: String = "",
 )
@@ -37,6 +38,8 @@ data class WordForm(
 data class WordInfo(
     val word: String = "",
     val lemma: String = "",
+    /** Транскрипция слова: "/IPA/ · [по-русски]". */
+    val transcription: String = "",
     val partOfSpeech: String = "",
     val meaning: String = "",
     val usage: String = "",
@@ -49,6 +52,8 @@ data class Explanation(
     val detectedLanguage: String = "es",
     val targetLanguage: String = "es",
     val phrase: String = "",
+    /** Транскрипция фразы: "/IPA/ · [по-русски]". */
+    val transcription: String = "",
     /** Что исправлено во вводе (ударения, ñ, ¿¡, пунктуация, грамматика); пусто — ошибок не было. */
     val corrections: String = "",
     val translation: String = "",
