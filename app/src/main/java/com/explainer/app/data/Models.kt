@@ -49,6 +49,8 @@ data class Explanation(
     val detectedLanguage: String = "es",
     val targetLanguage: String = "es",
     val phrase: String = "",
+    /** Что исправлено во вводе (ударения, ñ, ¿¡, пунктуация, грамматика); пусто — ошибок не было. */
+    val corrections: String = "",
     val translation: String = "",
     val meaning: String = "",
     val usage: String = "",

@@ -21,6 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +47,8 @@ import com.explainer.app.data.WordInfo
 import com.explainer.app.data.languageName
 
 private val CardShape = RoundedCornerShape(16.dp)
+private val CorrectionBg = androidx.compose.ui.graphics.Color(0xFF1E3326)
+private val CorrectionFg = androidx.compose.ui.graphics.Color(0xFF8FD9A8)
 
 fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, onSpeak: (String) -> Unit) {
     val e = entry.explanation
@@ -58,8 +63,18 @@ fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, on
             }
             Text(note, style = MaterialTheme.typography.labelMedium, color = Accent)
             Spacer(Modifier.height(6.dp))
+            val corrected = e.detectedLanguage != "ru" && e.phrase.isNotBlank() && e.phrase.trim() != entry.input.trim()
             if (e.detectedLanguage == "ru") {
                 Text(entry.input, color = Muted, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(2.dp))
+            } else if (corrected) {
+                // что написал ученик — зачёркнуто, ниже правильный вариант
+                Text(
+                    entry.input,
+                    color = Muted,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textDecoration = TextDecoration.LineThrough,
+                )
                 Spacer(Modifier.height(2.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -71,6 +86,30 @@ fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, on
             Spacer(Modifier.height(4.dp))
             SelectionContainer {
                 Text(e.translation, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary)
+            }
+            if (e.corrections.isNotBlank()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(CorrectionBg, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Spellcheck,
+                        contentDescription = null,
+                        tint = CorrectionFg,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    SelectionContainer {
+                        Text(
+                            "Исправлено: ${e.corrections}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = CorrectionFg,
+                        )
+                    }
+                }
             }
         }
     }

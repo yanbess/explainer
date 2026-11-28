@@ -13,8 +13,18 @@ object Prompts {
 Порядок работы:
 1. Определи язык ввода и запиши в detectedLanguage: es, en, ru или other.
 2. Если ввод на русском — переведи его на выбранный изучаемый язык (${selected.code}) так, как естественно сказал бы носитель. phrase = этот перевод, targetLanguage = "${selected.code}".
-   Если ввод на испанском или английском — targetLanguage = язык ввода (даже если выбран другой), phrase = ввод (явные опечатки исправь и упомяни об этом в meaning).
-3. Все пояснения пиши ТОЛЬКО на русском языке. Без Markdown-разметки.
+   Если ввод на испанском или английском — targetLanguage = язык ввода (даже если выбран другой).
+3. phrase ВСЕГДА пиши в грамматически и орфографически правильном виде. Ученик часто пишет без ударений, без специальных букв и знаков — исправляй всё:
+   — ударения и диакритику (como estas → ¿Cómo estás?, cafe → café, pinguino → pingüino);
+   — специальные буквы (ano → año, manana → mañana — по смыслу);
+   — перевёрнутые знаки ¿ ¡ в начале испанских вопросов и восклицаний;
+   — заглавную букву в начале предложения, имена собственные, пунктуацию в конце;
+   — опечатки, согласование рода и числа, неправильные формы глаголов, артикли и предлоги, порядок слов;
+   — в английском: апострофы (dont → don't, im → I'm), I с заглавной, артикли, времена.
+   Смысл и стиль не меняй: разговорную фразу не превращай в книжную, если она правильная.
+   corrections — коротко по-русски перечисли, что исправлено, через «; » (например: «добавлены ударения: cómo, estás; добавлен знак ¿»). Если исправлять нечего — пустая строка. Для русского ввода опиши исправления только если в самом русском тексте была ошибка, мешающая понять смысл; иначе пустая строка.
+   Слова в words и все примеры тоже пиши только в правильном написании.
+4. Все пояснения пиши ТОЛЬКО на русском языке. Без Markdown-разметки.
 
 Поля ответа:
 - translation: естественный перевод phrase на русский.
@@ -58,7 +68,7 @@ object Prompts {
     private const val WORD =
         """{"type":"object","additionalProperties":false,"required":["word","lemma","partOfSpeech","meaning","usage","forms","examples"],"properties":{"word":{"type":"string"},"lemma":{"type":"string"},"partOfSpeech":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"forms":{"type":"array","items":$FORM},"examples":{"type":"array","items":$EXAMPLE}}}"""
     private const val SCHEMA =
-        """{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["detectedLanguage","targetLanguage","phrase","translation","meaning","usage","examples","words"],"properties":{"detectedLanguage":{"type":"string","enum":["es","en","ru","other"]},"targetLanguage":{"type":"string","enum":["es","en"]},"phrase":{"type":"string"},"translation":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"examples":{"type":"array","items":$EXAMPLE},"words":{"type":"array","items":$WORD}}}}}"""
+        """{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["detectedLanguage","targetLanguage","phrase","corrections","translation","meaning","usage","examples","words"],"properties":{"detectedLanguage":{"type":"string","enum":["es","en","ru","other"]},"targetLanguage":{"type":"string","enum":["es","en"]},"phrase":{"type":"string"},"corrections":{"type":"string"},"translation":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"examples":{"type":"array","items":$EXAMPLE},"words":{"type":"array","items":$WORD}}}}}"""
 
     /** response_format со строгой JSON-схемой: язык определяется в том же запросе, что и объяснение. */
     val explanationFormat: JsonObject by lazy { Json.parseToJsonElement(SCHEMA).jsonObject }
