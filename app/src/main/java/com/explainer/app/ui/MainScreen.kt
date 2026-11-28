@@ -1,5 +1,6 @@
 package com.explainer.app.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,8 @@ import androidx.compose.material.icons.filled.BubbleChart
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -56,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -67,6 +71,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.explainer.app.bubble.rememberBubbleToggle
 import com.explainer.app.data.TargetLang
+import com.explainer.app.voice.VoiceInput
+import com.explainer.app.voice.rememberVoiceInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +80,9 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
     val focus = LocalFocusManager.current
     val listState = rememberLazyListState()
     val entry = vm.current
+    val voice = rememberVoiceInput()
+    // сменили язык или открыли другую запись — прерываем диктовку
+    LaunchedEffect(vm.selectedLang, entry?.id) { voice.cancel() }
 
     // Новое объяснение — прокрутка в начало; новое сообщение чата — в конец.
     LaunchedEffect(entry?.id) { if (entry != null) listState.scrollToItem(0) }
@@ -133,7 +142,11 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
             enabled = vm.input.isNotBlank(),
             loading = vm.loading,
             imeAction = ImeAction.Search,
-            onSubmit = { focus.clearFocus(); vm.explain() },
+            voice = voice,
+            voiceField = "input",
+            voiceLang = if (vm.selectedLang == TargetLang.EN) "en-US" else "es-ES",
+            voiceDescription = "Надиктовать (${vm.selectedLang.title.lowercase()})",
+            onSubmit = { voice.cancel(); focus.clearFocus(); vm.explain() },
             onClear = if (vm.input.isNotEmpty() || entry != null || vm.error != null) vm::clearAll else null,
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -173,7 +186,11 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
                 enabled = vm.chatInput.isNotBlank(),
                 loading = vm.chatLoading,
                 imeAction = ImeAction.Send,
-                onSubmit = { vm.sendChat() },
+                voice = voice,
+                voiceField = "chat",
+                voiceLang = "ru-RU",
+                voiceDescription = "Надиктовать (русский)",
+                onSubmit = { voice.cancel(); vm.sendChat() },
                 onClear = null,
             )
         }
@@ -191,9 +208,14 @@ private fun InputBar(
     enabled: Boolean,
     loading: Boolean,
     imeAction: ImeAction,
+    voice: VoiceInput,
+    voiceField: String,
+    voiceLang: String,
+    voiceDescription: String,
     onSubmit: () -> Unit,
     onClear: (() -> Unit)?,
 ) {
+    val listening = voice.activeField == voiceField
     Row(
         Modifier
             .fillMaxWidth()
@@ -205,13 +227,21 @@ private fun InputBar(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f),
-            placeholder = { Text(placeholder, color = Muted) },
+            placeholder = { Text(if (listening) "Говорите…" else placeholder, color = Muted) },
             maxLines = 4,
             shape = RoundedCornerShape(22.dp),
-            trailingIcon = onClear?.let {
-                {
-                    IconButton(onClick = it) {
-                        Icon(Icons.Filled.Clear, contentDescription = "Стереть всё", tint = Muted)
+            trailingIcon = {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MicButton(
+                        listening = listening,
+                        level = if (listening) voice.level else 0f,
+                        description = voiceDescription,
+                        onClick = { voice.toggle(voiceField, voiceLang, value, onValueChange) },
+                    )
+                    if (onClear != null) {
+                        IconButton(onClick = { voice.cancel(); onClear() }) {
+                            Icon(Icons.Filled.Clear, contentDescription = "Стереть всё", tint = Muted)
+                        }
                     }
                 }
             },
@@ -222,6 +252,32 @@ private fun InputBar(
         RoundIconButton(48.dp, icon, buttonDescription, enabled, loading, onSubmit)
     }
 }
+
+/** Микрофон в поле ввода: во время записи — красный, с пульсацией по громкости голоса. */
+@Composable
+private fun MicButton(listening: Boolean, level: Float, description: String, onClick: () -> Unit) {
+    val scale by animateFloatAsState(if (listening) 1f + level * 0.5f else 1f, label = "mic")
+    IconButton(onClick = onClick) {
+        Box(contentAlignment = Alignment.Center) {
+            if (listening) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .graphicsLayer { scaleX = scale; scaleY = scale }
+                        .clip(CircleShape)
+                        .background(MicRed.copy(alpha = 0.22f))
+                )
+            }
+            Icon(
+                if (listening) Icons.Filled.Stop else Icons.Filled.Mic,
+                contentDescription = if (listening) "Остановить запись" else description,
+                tint = if (listening) MicRed else Muted,
+            )
+        }
+    }
+}
+
+private val MicRed = Color(0xFFFF5A5F)
 
 @Composable
 private fun RoundIconButton(

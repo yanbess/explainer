@@ -47,6 +47,7 @@ class BubbleService : Service() {
     companion object {
         private const val ACTION_STOP = "com.explainer.app.action.STOP_BUBBLE"
         private const val ACTION_OPEN = "com.explainer.app.action.OPEN_PANEL"
+        private const val ACTION_MIC = "com.explainer.app.action.REFRESH_MIC"
         private const val ACTION_EXPLAIN = "com.explainer.app.action.EXPLAIN"
         private const val EXTRA_TEXT = "text"
 
@@ -72,6 +73,12 @@ class BubbleService : Service() {
             context.startForegroundService(Intent(context, BubbleService::class.java))
         }
 
+        /** После выдачи разрешения на микрофон — добавить сервису тип «microphone». */
+        fun refreshMic(context: Context) {
+            if (!running.value) return
+            runCatching { context.startService(Intent(context, BubbleService::class.java).setAction(ACTION_MIC)) }
+        }
+
         fun stop(context: Context) {
             context.stopService(Intent(context, BubbleService::class.java))
         }
@@ -92,6 +99,7 @@ class BubbleService : Service() {
     private var trash: View? = null
     private var snapAnimator: ValueAnimator? = null
     private var panel: OverlayPanel? = null
+    private var notification: Notification? = null
 
     private val bubbleSize by lazy { dp(56) }
     private val trashSize by lazy { dp(64) }
@@ -124,6 +132,7 @@ class BubbleService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_OPEN -> if (bubble != null) openPanel()
+            ACTION_MIC -> runCatching { applyForegroundType() }
             ACTION_EXPLAIN -> if (bubble != null) {
                 openPanel()
                 intent.getStringExtra(EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { panel?.explain(it) }
@@ -181,10 +190,35 @@ class BubbleService : Service() {
             .addAction(Notification.Action.Builder(null, "Выключить", stop).build())
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        } else {
-            startForeground(NOTIFICATION_ID, notification)
+        this.notification = notification
+        applyForegroundType()
+    }
+
+    /**
+     * Тип «microphone» нужен, чтобы голосовой ввод работал в панели поверх других приложений.
+     * Его можно указать только когда разрешение на микрофон уже выдано, поэтому тип
+     * обновляется повторным startForeground после выдачи разрешения.
+     */
+    private fun applyForegroundType() {
+        val n = notification ?: return
+        val mic = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE -> {
+                val base = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                try {
+                    startForeground(NOTIFICATION_ID, n, if (mic) base or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else base)
+                } catch (e: Exception) {
+                    if (!mic) throw e
+                    startForeground(NOTIFICATION_ID, n, base)
+                }
+            }
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && mic -> try {
+                startForeground(NOTIFICATION_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+            } catch (e: Exception) {
+                startForeground(NOTIFICATION_ID, n)
+            }
+            else -> startForeground(NOTIFICATION_ID, n)
         }
     }
 
