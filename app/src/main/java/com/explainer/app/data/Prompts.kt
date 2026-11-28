@@ -61,6 +61,30 @@ object Prompts {
 """.trimIndent()
     }
 
+    /** Запрос дополнительных примеров для фразы или отдельного слова. */
+    fun moreExamplesSystem(): String = """
+Ты — преподаватель испанского и английского для русскоговорящего ученика.
+Дай НОВЫЕ естественные примеры из реальной жизни с указанным выражением или словом — не повторяй уже данные примеры и не перефразируй их.
+Разнообразь ситуации (дом, работа, путешествия, магазин, общение с друзьями, сообщения), время и лицо глагола, разговорный и нейтральный стиль.
+Каждый пример — на изучаемом языке в грамматически правильном написании (ударения, ñ, ¿ ¡, пунктуация), translation — естественный перевод на русский.
+""".trimIndent()
+
+    fun moreExamplesUser(e: Explanation, word: WordInfo?, existing: List<Example>, count: Int): String = buildString {
+        appendLine("Изучаемый язык: ${languageName(e.targetLanguage)}.")
+        appendLine("Фраза: ${e.phrase} (${e.translation})")
+        if (word != null) {
+            appendLine("Нужны примеры со словом «${word.word}» (словарная форма: ${word.lemma}, ${word.partOfSpeech}: ${word.meaning}).")
+            appendLine("Используй слово в разных формах и контекстах, не обязательно в составе этой фразы.")
+        } else {
+            appendLine("Нужны примеры с этой фразой / выражением целиком.")
+        }
+        appendLine("Количество новых примеров: $count.")
+        if (existing.isNotEmpty()) {
+            appendLine("Уже есть (не повторяй):")
+            existing.forEach { appendLine("- ${it.text}") }
+        }
+    }
+
     private const val EXAMPLE =
         """{"type":"object","additionalProperties":false,"required":["text","translation"],"properties":{"text":{"type":"string"},"translation":{"type":"string"}}}"""
     private const val FORM =
@@ -69,6 +93,11 @@ object Prompts {
         """{"type":"object","additionalProperties":false,"required":["word","lemma","partOfSpeech","meaning","usage","forms","examples"],"properties":{"word":{"type":"string"},"lemma":{"type":"string"},"partOfSpeech":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"forms":{"type":"array","items":$FORM},"examples":{"type":"array","items":$EXAMPLE}}}"""
     private const val SCHEMA =
         """{"type":"json_schema","json_schema":{"name":"explanation","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["detectedLanguage","targetLanguage","phrase","corrections","translation","meaning","usage","examples","words"],"properties":{"detectedLanguage":{"type":"string","enum":["es","en","ru","other"]},"targetLanguage":{"type":"string","enum":["es","en"]},"phrase":{"type":"string"},"corrections":{"type":"string"},"translation":{"type":"string"},"meaning":{"type":"string"},"usage":{"type":"string"},"examples":{"type":"array","items":$EXAMPLE},"words":{"type":"array","items":$WORD}}}}}"""
+
+    private const val EXAMPLES_SCHEMA =
+        """{"type":"json_schema","json_schema":{"name":"examples","strict":true,"schema":{"type":"object","additionalProperties":false,"required":["examples"],"properties":{"examples":{"type":"array","items":$EXAMPLE}}}}}"""
+
+    val examplesFormat: JsonObject by lazy { Json.parseToJsonElement(EXAMPLES_SCHEMA).jsonObject }
 
     /** response_format со строгой JSON-схемой: язык определяется в том же запросе, что и объяснение. */
     val explanationFormat: JsonObject by lazy { Json.parseToJsonElement(SCHEMA).jsonObject }

@@ -59,6 +59,11 @@ data class Explanation(
 )
 
 @Serializable
+data class ExamplesResponse(
+    val examples: List<Example> = emptyList(),
+)
+
+@Serializable
 data class ChatMessage(
     val role: String, // "user" | "assistant"
     val text: String,

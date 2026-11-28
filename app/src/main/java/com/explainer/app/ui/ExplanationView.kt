@@ -22,6 +22,9 @@ import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Spellcheck
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +53,17 @@ private val CardShape = RoundedCornerShape(16.dp)
 private val CorrectionBg = androidx.compose.ui.graphics.Color(0xFF1E3326)
 private val CorrectionFg = androidx.compose.ui.graphics.Color(0xFF8FD9A8)
 
-fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, onSpeak: (String) -> Unit) {
+/** Ключ блока примеров для «Ещё примеры»: вся фраза или слово по индексу. */
+const val PHRASE_EXAMPLES = "phrase"
+fun wordExamplesKey(index: Int) = "word-$index"
+
+fun LazyListScope.explanationItems(
+    entry: HistoryEntry,
+    selectedCode: String,
+    onSpeak: (String) -> Unit,
+    moreLoading: Set<String> = emptySet(),
+    onMore: (String) -> Unit = {},
+) {
     val e = entry.explanation
 
     item(key = "head") {
@@ -125,6 +138,7 @@ fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, on
                     if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     ExampleRow(ex, onSpeak)
                 }
+                MoreExamplesLink(loading = PHRASE_EXAMPLES in moreLoading) { onMore(PHRASE_EXAMPLES) }
             }
         }
     }
@@ -139,7 +153,9 @@ fun LazyListScope.explanationItems(entry: HistoryEntry, selectedCode: String, on
             )
         }
         e.words.forEachIndexed { i, w ->
-            item(key = "word-$i") { WordCard(w, onSpeak) }
+            item(key = "word-$i") {
+                WordCard(w, onSpeak, moreLoading = wordExamplesKey(i) in moreLoading) { onMore(wordExamplesKey(i)) }
+            }
         }
     }
 }
@@ -204,7 +220,7 @@ private fun ChatBubble(msg: ChatMessage, pending: Boolean = false) {
 }
 
 @Composable
-private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit) {
+private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolean, onMore: () -> Unit) {
     var expanded by rememberSaveable(w.word, w.lemma) { mutableStateOf(true) }
     Card(Modifier.animateContentSize()) {
         Row(
@@ -263,14 +279,36 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit) {
                     }
                 }
             }
-            if (w.examples.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                SectionTitle("Примеры со словом")
-                w.examples.forEachIndexed { i, ex ->
-                    if (i > 0) Spacer(Modifier.height(8.dp))
-                    ExampleRow(ex, onSpeak)
-                }
+            Spacer(Modifier.height(12.dp))
+            SectionTitle("Примеры со словом")
+            w.examples.forEachIndexed { i, ex ->
+                if (i > 0) Spacer(Modifier.height(8.dp))
+                ExampleRow(ex, onSpeak)
             }
+            MoreExamplesLink(loading = moreLoading, onClick = onMore)
+        }
+    }
+}
+
+/** Ссылка «Ещё примеры»; во время загрузки — индикатор. */
+@Composable
+private fun MoreExamplesLink(loading: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .padding(top = 6.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(enabled = !loading, onClick = onClick)
+            .padding(vertical = 6.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (loading) {
+            CircularProgressIndicator(Modifier.size(16.dp), color = ButtonBlue, strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text("Загружаю примеры…", color = Muted, style = MaterialTheme.typography.bodyMedium)
+        } else {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = ButtonBlue, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(4.dp))
+            Text("Ещё примеры", color = ButtonBlue, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }

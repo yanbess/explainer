@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import com.explainer.app.ExplainerApp
 import com.explainer.app.data.ChatMessage
 import com.explainer.app.data.Explanation
+import com.explainer.app.data.ExamplesResponse
 import com.explainer.app.data.HistoryEntry
 import com.explainer.app.data.HistoryRepository
 import com.explainer.app.data.OpenAiClient
@@ -64,6 +65,69 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var explainJob: Job? = null
     private var chatJob: Job? = null
+
+    /** Идущие загрузки «Ещё примеры» в виде "<id записи>:<ключ блока>". */
+    private var moreTags by mutableStateOf(emptySet<String>())
+
+    /** Блоки текущей записи, для которых сейчас грузятся примеры. */
+    val moreLoading: Set<String>
+        get() {
+            val id = current?.id ?: return emptySet()
+            return moreTags.filter { it.startsWith("$id:") }.map { it.substringAfter(':') }.toSet()
+        }
+
+    /** «Ещё примеры» под блоком: key = PHRASE_EXAMPLES или wordExamplesKey(i). */
+    fun loadMoreExamples(key: String) {
+        val entry = current ?: return
+        val tag = "${entry.id}:$key"
+        if (tag in moreTags) return
+        if (apiKey.isBlank()) {
+            screen = Screen.Settings
+            return
+        }
+        val e = entry.explanation
+        val wordIndex = if (key.startsWith("word-")) key.removePrefix("word-").toIntOrNull() ?: return else null
+        val word = wordIndex?.let { e.words.getOrNull(it) ?: return }
+        val existing = word?.examples ?: e.examples
+
+        moreTags = moreTags + tag
+        viewModelScope.launch {
+            try {
+                val raw = client.complete(
+                    apiKey = apiKey,
+                    model = model,
+                    messages = listOf(
+                        "system" to Prompts.moreExamplesSystem(),
+                        "user" to Prompts.moreExamplesUser(e, word, existing, count = if (word != null) 3 else 4),
+                    ),
+                    responseFormat = Prompts.examplesFormat,
+                )
+                val added = json.decodeFromString<ExamplesResponse>(raw).examples
+                    .filter { new -> new.text.isNotBlank() && existing.none { it.text.trim().equals(new.text.trim(), ignoreCase = true) } }
+                if (added.isEmpty()) return@launch
+
+                // берём самую свежую версию записи (пока грузили, мог добавиться чат)
+                val latest = current?.takeIf { it.id == entry.id }
+                    ?: repo.entries.value.firstOrNull { it.id == entry.id }
+                    ?: return@launch
+                val ex = latest.explanation
+                val newExplanation = if (wordIndex != null) {
+                    ex.copy(words = ex.words.mapIndexed { i, w -> if (i == wordIndex) w.copy(examples = w.examples + added) else w })
+                } else {
+                    ex.copy(examples = ex.examples + added)
+                }
+                val updated = latest.copy(explanation = newExplanation)
+                if (current?.id == updated.id) current = updated
+                repo.upsert(updated)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Toast.makeText(getApplication(), e.message ?: "Не удалось загрузить примеры", Toast.LENGTH_LONG).show()
+            } finally {
+                moreTags = moreTags - tag
+            }
+        }
+    }
 
     fun navigate(to: Screen) {
         screen = to

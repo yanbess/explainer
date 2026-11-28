@@ -149,7 +149,12 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
                 vm.loading -> item { LoadingBlock("Разбираю фразу…") }
                 vm.error != null -> item { ErrorBlock(vm.error!!, onRetry = vm::explain) }
                 entry != null -> {
-                    explanationItems(entry, vm.selectedLang.code, onSpeak = vm::speak)
+                    explanationItems(
+                        entry, vm.selectedLang.code,
+                        onSpeak = vm::speak,
+                        moreLoading = vm.moreLoading,
+                        onMore = vm::loadMoreExamples,
+                    )
                     chatItems(entry.chat, vm.chatLoading, vm.chatError, onRetry = vm::retryChat)
                 }
                 else -> item { EmptyHint() }
