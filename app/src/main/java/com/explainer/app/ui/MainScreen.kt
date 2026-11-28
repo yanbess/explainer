@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -59,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -81,6 +84,11 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
     val listState = rememberLazyListState()
     val entry = vm.current
     val voice = rememberVoiceInput()
+    // Клавиатура сдвигает окно только для поля чата; для верхнего поля она ложится поверх.
+    var chatFocused by remember { mutableStateOf(false) }
+    val chatVisible = entry != null && !vm.loading
+    LaunchedEffect(chatVisible) { if (!chatVisible) chatFocused = false }
+    val imeBottom = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
     // сменили язык или открыли другую запись — прерываем диктовку
     LaunchedEffect(vm.selectedLang, entry?.id) { voice.cancel() }
 
@@ -96,7 +104,7 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .screenInsets(inPanel)
-            .imePadding()
+            .then(if (chatFocused) Modifier.imePadding() else Modifier)
     ) {
         TopAppBar(
             title = { Text("Explainer", fontWeight = FontWeight.SemiBold) },
@@ -155,7 +163,8 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(12.dp),
+            // клавиатура поверх списка — даём докрутить содержимое до её верхнего края
+            contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + if (chatFocused) 0.dp else imeBottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
@@ -175,7 +184,7 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
         }
 
         // ---------- закреплённое поле чата ----------
-        if (entry != null && !vm.loading) {
+        if (chatVisible) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             InputBar(
                 value = vm.chatInput,
@@ -188,6 +197,7 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
                 imeAction = ImeAction.Send,
                 voice = voice,
                 voiceField = "chat",
+                onFocusChange = { chatFocused = it },
                 voiceLang = "ru-RU",
                 voiceDescription = "Надиктовать (русский)",
                 onSubmit = { voice.cancel(); vm.sendChat() },
@@ -212,6 +222,7 @@ private fun InputBar(
     voiceField: String,
     voiceLang: String,
     voiceDescription: String,
+    onFocusChange: (Boolean) -> Unit = {},
     onSubmit: () -> Unit,
     onClear: (() -> Unit)?,
 ) {
@@ -226,7 +237,7 @@ private fun InputBar(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).onFocusChanged { onFocusChange(it.isFocused) },
             placeholder = { Text(if (listening) "Говорите…" else placeholder, color = Muted) },
             maxLines = 4,
             shape = RoundedCornerShape(22.dp),
