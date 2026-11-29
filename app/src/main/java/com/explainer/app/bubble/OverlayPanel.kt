@@ -97,6 +97,7 @@ class OverlayPanel(
         ).apply {
             gravity = Gravity.BOTTOM
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            applyImeFit(this, resize = false)
             windowAnimations = android.R.style.Animation_InputMethod
         }
     }
@@ -170,7 +171,19 @@ class OverlayPanel(
         else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         if (params.softInputMode == mode) return
         params.softInputMode = mode
+        applyImeFit(params, resize)
         if (isShown) runCatching { wm.updateViewLayout(root, params) }
+    }
+
+    /**
+     * На Android 11+ положение окна задаётся через fitInsetsTypes: если в нём есть ime(),
+     * окно с gravity=BOTTOM система поднимает над клавиатурой. Указываем явно — тогда
+     * система не добавляет ime() сама (флаг FIT_INSETS_CONTROLLED ставится автоматически).
+     */
+    private fun applyImeFit(p: WindowManager.LayoutParams, resize: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val bars = android.view.WindowInsets.Type.systemBars()
+        p.fitInsetsTypes = if (resize) bars or android.view.WindowInsets.Type.ime() else bars
     }
 
     private var focusable = true
