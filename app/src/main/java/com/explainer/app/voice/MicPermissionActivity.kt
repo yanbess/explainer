@@ -8,7 +8,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
-import com.explainer.app.bubble.BubbleService
+import com.explainer.app.ExplainerApp
+import com.explainer.app.i18n.Strings
+import com.explainer.app.overlay.OverlayService
 
 /**
  * Прозрачная activity, которая только спрашивает разрешение на микрофон.
@@ -28,10 +30,10 @@ class MicPermissionActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         val granted = VoiceInput.hasPermission(this)
         if (granted) {
-            BubbleService.refreshMic(this)
+            OverlayService.refreshMic(this)
         } else if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
             // «больше не спрашивать» — система диалог не покажет, отправляем в настройки приложения
-            Toast.makeText(this, "Разрешите доступ к микрофону в настройках приложения", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Strings.of(ExplainerApp.get(this).settings.uiLang).micInSettings, Toast.LENGTH_LONG).show()
             runCatching {
                 startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))

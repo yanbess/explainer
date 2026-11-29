@@ -38,7 +38,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.explainer.app.data.TargetLang
+import com.explainer.app.data.Languages
+import com.explainer.app.i18n.LocalStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,9 +47,10 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
+    val s = LocalStrings.current
     val entries by vm.history.collectAsState()
     var confirmClear by remember { mutableStateOf(false) }
-    val fmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("ru")) }
+    val fmt = remember { SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag(vm.uiLang)) }
 
     Column(
         Modifier
@@ -57,10 +59,10 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
             .screenInsets(inPanel)
     ) {
         TopAppBar(
-            title = { Text("История") },
+            title = { Text(s.history) },
             navigationIcon = {
                 IconButton(onClick = { vm.navigate(Screen.Main) }) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = s.back)
                 }
             },
             actions = {
@@ -68,12 +70,12 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
                     if (inPanel && confirmClear) {
                         // В окне поверх приложений системный диалог показать нельзя — подтверждение прямо здесь.
                         TextButton(onClick = { vm.clearHistory(); confirmClear = false }) {
-                            Text("Удалить всё?", color = MaterialTheme.colorScheme.error)
+                            Text(s.deleteAllQuestion, color = MaterialTheme.colorScheme.error)
                         }
-                        TextButton(onClick = { confirmClear = false }) { Text("Нет") }
+                        TextButton(onClick = { confirmClear = false }) { Text(s.no) }
                     } else {
                         IconButton(onClick = { confirmClear = true }) {
-                            Icon(Icons.Filled.DeleteSweep, contentDescription = "Очистить историю")
+                            Icon(Icons.Filled.DeleteSweep, contentDescription = s.clearHistory)
                         }
                     }
                 }
@@ -89,7 +91,7 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
 
         if (entries.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Здесь будут ваши запросы", color = Muted)
+                Text(s.historyEmpty, color = Muted)
             }
         } else {
             LazyColumn(
@@ -108,7 +110,7 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "${flag(TargetLang.fromCode(e.targetLanguage))}  ${e.phrase}",
+                                "${Languages.flag(e.targetLanguage)}  ${e.phrase}",
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -124,12 +126,12 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
                                 overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            val chatNote = if (entry.chat.isNotEmpty()) " · чат: ${entry.chat.size}" else ""
+                            val chatNote = if (entry.chat.isNotEmpty()) s.chatCount(entry.chat.size) else ""
                             Text(fmt.format(Date(entry.createdAt)) + chatNote, color = Muted,
                                 style = MaterialTheme.typography.labelSmall)
                         }
                         IconButton(onClick = { vm.deleteFromHistory(entry.id) }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Удалить", tint = Muted)
+                            Icon(Icons.Filled.Delete, contentDescription = s.delete, tint = Muted)
                         }
                     }
                 }
@@ -140,12 +142,12 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
     if (confirmClear && !inPanel) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Очистить историю?") },
-            text = { Text("Все сохранённые объяснения и чаты будут удалены.") },
+            title = { Text(s.clearHistoryTitle) },
+            text = { Text(s.clearHistoryBody) },
             confirmButton = {
-                TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text("Удалить всё") }
+                TextButton(onClick = { vm.clearHistory(); confirmClear = false }) { Text(s.deleteAll) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Отмена") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(s.cancel) } },
         )
     }
 }

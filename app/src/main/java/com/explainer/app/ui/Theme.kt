@@ -6,6 +6,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import com.explainer.app.i18n.En
+import com.explainer.app.i18n.LocalStrings
+import com.explainer.app.i18n.Strings
 
 /** Акцент: заголовки слов, иконки озвучки. */
 val Accent = Color(0xFFF2B84B)
@@ -41,9 +44,13 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun ExplainerTheme(content: @Composable () -> Unit) {
+fun ExplainerTheme(strings: Strings = En, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = DarkColors) {
-        // Без этого текст вне Surface по умолчанию чёрный — отсюда были тёмные надписи.
-        CompositionLocalProvider(LocalContentColor provides DarkColors.onBackground, content = content)
+        // Without this, text outside a Surface is black by default.
+        CompositionLocalProvider(
+            LocalContentColor provides DarkColors.onBackground,
+            LocalStrings provides strings,
+            content = content,
+        )
     }
 }

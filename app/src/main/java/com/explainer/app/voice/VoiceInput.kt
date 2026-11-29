@@ -16,15 +16,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import com.explainer.app.i18n.Strings
 
 /**
  * Голосовой ввод через системный SpeechRecognizer (без диалога Google),
  * поэтому работает и в обычном окне, и в панели поверх других приложений.
  * Одновременно слушает только одно поле — [activeField].
  */
-class VoiceInput(private val context: Context) {
+class VoiceInput(private val context: Context, private val strings: () -> Strings) {
 
     /** Поле, которое сейчас слушает микрофон, или null. */
     var activeField by mutableStateOf<String?>(null)
@@ -40,7 +42,7 @@ class VoiceInput(private val context: Context) {
      * Начать распознавание для поля [field] на языке [langTag] (например "es-ES").
      * [onText] получает уже готовый текст поля: то, что было до начала диктовки, + распознанное.
      */
-    fun toggle(field: String, langTag: String, currentText: String, onText: (String) -> Unit) {
+    fun toggle(field: String, langTag: String, langName: String, currentText: String, onText: (String) -> Unit) {
         if (activeField == field) {
             stop()
             return
@@ -48,16 +50,16 @@ class VoiceInput(private val context: Context) {
         cancel()
         if (!hasPermission(context)) {
             MicPermissionActivity.request(context) { granted ->
-                if (granted) start(field, langTag, currentText, onText)
+                if (granted) start(field, langTag, langName, currentText, onText)
             }
             return
         }
-        start(field, langTag, currentText, onText)
+        start(field, langTag, langName, currentText, onText)
     }
 
-    private fun start(field: String, langTag: String, currentText: String, onText: (String) -> Unit) {
+    private fun start(field: String, langTag: String, langName: String, currentText: String, onText: (String) -> Unit) {
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            toast("На устройстве нет службы распознавания речи. Установите или включите приложение Google.")
+            toast(strings().noRecognizer)
             return
         }
         val base = currentText.trimEnd()
@@ -71,7 +73,7 @@ class VoiceInput(private val context: Context) {
         }
 
         val r = runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrElse {
-            toast("Не удалось запустить распознавание речи")
+            toast(strings().recognizerStartFailed)
             return
         }
         recognizer = r
@@ -103,7 +105,7 @@ class VoiceInput(private val context: Context) {
             override fun onError(error: Int) {
                 if (recognizer !== r) return
                 finish(r)
-                errorText(error, langTag)?.let(::toast)
+                errorText(error, langName)?.let(::toast)
             }
 
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -120,7 +122,7 @@ class VoiceInput(private val context: Context) {
         }
         runCatching { r.startListening(intent) }.onFailure {
             finish(r)
-            toast("Не удалось запустить распознавание речи")
+            toast(strings().recognizerStartFailed)
         }
     }
 
@@ -147,20 +149,20 @@ class VoiceInput(private val context: Context) {
     private fun best(b: Bundle?): String? =
         b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.takeIf { it.isNotBlank() }
 
-    private fun errorText(error: Int, langTag: String): String? = when (error) {
-        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Не расслышал, попробуйте ещё раз"
+    private fun errorText(error: Int, langName: String): String? = when (error) {
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> strings().didntCatch
         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
-            "Нет связи со службой распознавания речи"
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Нет разрешения на микрофон"
-        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Распознавание занято, попробуйте через секунду"
-        SpeechRecognizer.ERROR_AUDIO -> "Не удалось получить звук с микрофона"
-        SpeechRecognizer.ERROR_CLIENT -> null // обычно после ручной остановки
+            strings().recognitionNetwork
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> strings().noMicPermission
+        SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> strings().recognizerBusy
+        SpeechRecognizer.ERROR_AUDIO -> strings().audioError
+        SpeechRecognizer.ERROR_CLIENT -> null // usually after a manual stop
         else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
         ) {
-            "Распознавание для языка $langTag недоступно. Скачайте его в настройках голосового ввода Google."
+            strings().recognitionLangUnavailable(langName)
         } else {
-            "Ошибка распознавания речи ($error)"
+            strings().recognitionError(error)
         }
     }
 
@@ -173,9 +175,10 @@ class VoiceInput(private val context: Context) {
 }
 
 @Composable
-fun rememberVoiceInput(): VoiceInput {
+fun rememberVoiceInput(strings: Strings): VoiceInput {
     val context = LocalContext.current
-    val voice = remember(context) { VoiceInput(context.applicationContext) }
+    val current = rememberUpdatedState(strings)
+    val voice = remember(context) { VoiceInput(context.applicationContext) { current.value } }
     DisposableEffect(voice) { onDispose { voice.cancel() } }
     return voice
 }

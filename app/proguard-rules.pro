@@ -8,3 +8,17 @@
 -dontwarn org.openjsse.**
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
+# Anthropic Java SDK (Jackson + Kotlin reflection)
+-keep class com.anthropic.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-keep class kotlin.Metadata { *; }
+-keep class kotlin.reflect.** { *; }
+-keepattributes Signature, EnclosingMethod, RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
+-dontwarn com.fasterxml.jackson.**
+-dontwarn java.beans.**
+-dontwarn org.w3c.dom.bootstrap.**
+-dontwarn kotlin.reflect.jvm.internal.**
+# Only used by the SDK's class-based structured outputs (we pass the JSON schema directly)
+-dontwarn com.google.auto.value.AutoValue
+-dontwarn java.lang.reflect.AnnotatedParameterizedType
+-dontwarn java.lang.reflect.AnnotatedType

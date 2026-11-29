@@ -2,10 +2,16 @@ package com.explainer.app.data
 
 import android.content.Context
 import android.speech.tts.TextToSpeech
+import com.explainer.app.i18n.Strings
 import java.util.Locale
 
-/** Озвучка произношения через системный синтезатор речи (бесплатно, работает офлайн, если голос установлен). */
-class Speaker(context: Context, private val onProblem: (String) -> Unit) {
+/** Pronunciation through the system text-to-speech engine (free, works offline if the voice is installed). */
+class Speaker(
+    context: Context,
+    private val strings: () -> Strings,
+    private val uiLang: () -> String,
+    private val onProblem: (String) -> Unit,
+) {
 
     @Volatile
     private var ready = false
@@ -16,19 +22,16 @@ class Speaker(context: Context, private val onProblem: (String) -> Unit) {
     fun speak(text: String, langCode: String) {
         if (text.isBlank()) return
         if (!ready) {
-            onProblem("Синтезатор речи ещё не готов или не установлен")
+            onProblem(strings().ttsNotReady)
             return
         }
-        val locale = when (langCode) {
-            "en" -> Locale.US
-            else -> Locale.forLanguageTag("es-ES")
-        }
-        var result = tts.setLanguage(locale)
+        val lang = Languages.byCode(langCode)
+        var result = tts.setLanguage(Locale.forLanguageTag(lang.locale))
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
             result = tts.setLanguage(Locale.forLanguageTag(langCode))
         }
         if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-            onProblem("Нет голоса для языка «${languageName(langCode)}». Установите его: Настройки → Синтез речи.")
+            onProblem(strings().noVoice(lang.name(uiLang())))
             return
         }
         tts.setSpeechRate(0.9f)

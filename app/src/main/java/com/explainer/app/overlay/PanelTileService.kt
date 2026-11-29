@@ -1,4 +1,4 @@
-package com.explainer.app.bubble
+package com.explainer.app.overlay
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -9,32 +9,32 @@ import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** Плитка «Пузырь Explainer» в шторке быстрых настроек: включает и выключает пузырь. */
-class BubbleTileService : TileService() {
+/** «Explainer» tile in Quick Settings: opens and closes the floating window. */
+class PanelTileService : TileService() {
 
     override fun onStartListening() {
         super.onStartListening()
-        updateTile(BubbleService.running.value)
+        updateTile(OverlayService.running.value)
     }
 
     override fun onClick() {
         super.onClick()
         when {
-            BubbleService.running.value -> {
-                BubbleService.stop(this)
+            OverlayService.running.value -> {
+                OverlayService.stop(this)
                 updateTile(false)
             }
-            !BubbleService.canRun(this) -> {
-                // Нужно разрешение «Поверх других приложений» — открываем его экран.
+            !OverlayService.canRun(this) -> {
+                // «Display over other apps» is required — open its screen.
                 launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
             else -> {
                 try {
-                    BubbleService.start(this)
+                    OverlayService.open(this)
                     updateTile(true)
                 } catch (e: Exception) {
-                    // Система не дала запустить службу из шторки — запускаем через прозрачную activity.
-                    launch(Intent(this, BubbleStartActivity::class.java))
+                    // The system did not allow starting the service from the shade: go through an invisible activity.
+                    launch(Intent(this, OverlayStartActivity::class.java))
                 }
             }
         }
@@ -43,9 +43,6 @@ class BubbleTileService : TileService() {
     private fun updateTile(active: Boolean) {
         val tile = qsTile ?: return
         tile.state = if (active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = if (active) "Включён" else "Выключен"
-        }
         tile.updateTile()
     }
 

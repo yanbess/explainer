@@ -31,7 +31,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PanelContent(
     vm: MainViewModel,
-    onMinimize: () -> Unit,
+    onClose: () -> Unit,
+    onFullScreen: (() -> Unit)?,
     onResize: (Float) -> Unit,
     onResizeEnd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -44,7 +45,8 @@ fun PanelContent(
     ) {
         ResizeHandle(onResize, onResizeEnd)
         when (vm.screen) {
-            Screen.Main -> MainScreen(vm, inPanel = true, onClose = onMinimize)
+            Screen.Onboarding -> OnboardingScreen(vm, inPanel = true)
+            Screen.Main -> MainScreen(vm, inPanel = true, onClose = onClose, onFullScreen = onFullScreen)
             Screen.History -> HistoryScreen(vm, inPanel = true)
             Screen.Settings -> SettingsScreen(vm, inPanel = true)
         }

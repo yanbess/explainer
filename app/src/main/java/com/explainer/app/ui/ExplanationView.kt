@@ -47,7 +47,9 @@ import com.explainer.app.data.ChatMessage
 import com.explainer.app.data.Example
 import com.explainer.app.data.HistoryEntry
 import com.explainer.app.data.WordInfo
-import com.explainer.app.data.languageName
+import com.explainer.app.data.Languages
+import com.explainer.app.i18n.LocalStrings
+import com.explainer.app.i18n.Strings
 
 private val CardShape = RoundedCornerShape(16.dp)
 private val CorrectionBg = androidx.compose.ui.graphics.Color(0xFF1E3326)
@@ -60,6 +62,7 @@ fun wordExamplesKey(index: Int) = "word-$index"
 fun LazyListScope.explanationItems(
     entry: HistoryEntry,
     selectedCode: String,
+    s: Strings,
     onSpeak: (String) -> Unit,
     moreLoading: Set<String> = emptySet(),
     onMore: (String) -> Unit = {},
@@ -68,16 +71,25 @@ fun LazyListScope.explanationItems(
 
     item(key = "head") {
         Card {
+            // language names are shown in the language the entry was explained in
+            val ui = entry.uiLang
+            val target = Languages.byCode(e.targetLanguage)
+            val detected = Languages.findOrNull(e.detectedLanguage)
+            // the input was in the student's own (or a not learnable) language and got translated
+            val translated = e.detectedLanguage != e.targetLanguage && e.detectedLanguage != "other"
             val note = when {
-                e.detectedLanguage == "ru" -> "Русский → перевод на ${languageName(e.targetLanguage)}"
-                e.detectedLanguage == "other" -> "Язык не распознан — ${languageName(e.targetLanguage)}"
-                e.targetLanguage != selectedCode -> "Определён язык: ${languageName(e.detectedLanguage)}"
-                else -> languageName(e.targetLanguage).replaceFirstChar { it.uppercase() }
-            }
-            Text(note, style = MaterialTheme.typography.labelMedium, color = Accent)
+                e.detectedLanguage == "other" -> s.noteUnknown(target.inSentence(ui))
+                translated -> s.noteTranslated(
+                    detected?.inSentence(ui) ?: e.detectedLanguage,
+                    target.inSentence(ui),
+                )
+                e.targetLanguage != selectedCode -> s.noteDetected(target.inSentence(ui))
+                else -> target.name(ui)
+            }.replaceFirstChar { it.titlecase() }
+            Text("${target.flag}  $note", style = MaterialTheme.typography.labelMedium, color = Accent)
             Spacer(Modifier.height(6.dp))
-            val corrected = e.detectedLanguage != "ru" && e.phrase.isNotBlank() && e.phrase.trim() != entry.input.trim()
-            if (e.detectedLanguage == "ru") {
+            val corrected = !translated && e.phrase.isNotBlank() && e.phrase.trim() != entry.input.trim()
+            if (translated) {
                 Text(entry.input, color = Muted, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(2.dp))
             } else if (corrected) {
@@ -118,7 +130,7 @@ fun LazyListScope.explanationItems(
                     Spacer(Modifier.width(8.dp))
                     SelectionContainer {
                         Text(
-                            "Исправлено: ${e.corrections}",
+                            "${s.corrected} ${e.corrections}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = CorrectionFg,
                         )
@@ -128,13 +140,13 @@ fun LazyListScope.explanationItems(
         }
     }
 
-    if (e.meaning.isNotBlank()) item(key = "meaning") { TextCard("Что означает", e.meaning) }
-    if (e.usage.isNotBlank()) item(key = "usage") { TextCard("Как употребляется в жизни", e.usage) }
+    if (e.meaning.isNotBlank()) item(key = "meaning") { TextCard(s.meaning, e.meaning) }
+    if (e.usage.isNotBlank()) item(key = "usage") { TextCard(s.usage, e.usage) }
 
     if (e.examples.isNotEmpty()) {
         item(key = "examples") {
             Card {
-                SectionTitle("Примеры")
+                SectionTitle(s.examples)
                 e.examples.forEachIndexed { i, ex ->
                     if (i > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
                     ExampleRow(ex, onSpeak)
@@ -147,7 +159,7 @@ fun LazyListScope.explanationItems(
     if (e.words.isNotEmpty()) {
         item(key = "words-title") {
             Text(
-                "Слова",
+                s.words,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 6.dp, start = 4.dp),
@@ -165,18 +177,19 @@ fun LazyListScope.chatItems(
     chat: List<ChatMessage>,
     loading: Boolean,
     error: String?,
+    s: Strings,
     onRetry: () -> Unit,
 ) {
     if (chat.isEmpty() && !loading) return
     item(key = "chat-title") {
         Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
-            Text("  Чат  ", color = Muted, style = MaterialTheme.typography.labelMedium)
+            Text("  ${s.chat}  ", color = Muted, style = MaterialTheme.typography.labelMedium)
             HorizontalDivider(Modifier.weight(1f), color = MaterialTheme.colorScheme.outline)
         }
     }
     items(chat.size, key = { "msg-$it" }) { i -> ChatBubble(chat[i]) }
-    if (loading) item(key = "chat-loading") { ChatBubble(ChatMessage("assistant", "Печатает…"), pending = true) }
+    if (loading) item(key = "chat-loading") { ChatBubble(ChatMessage("assistant", s.typing), pending = true) }
     if (error != null) {
         item(key = "chat-error") {
             Column(
@@ -186,7 +199,7 @@ fun LazyListScope.chatItems(
                     .padding(12.dp)
             ) {
                 Text(error, color = MaterialTheme.colorScheme.onErrorContainer)
-                TextButton(onClick = onRetry) { Text("Отправить ещё раз") }
+                TextButton(onClick = onRetry) { Text(s.sendAgain) }
             }
         }
     }
@@ -222,6 +235,7 @@ private fun ChatBubble(msg: ChatMessage, pending: Boolean = false) {
 
 @Composable
 private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolean, onMore: () -> Unit) {
+    val s = LocalStrings.current
     var expanded by rememberSaveable(w.word, w.lemma) { mutableStateOf(true) }
     Card(Modifier.animateContentSize()) {
         Row(
@@ -232,7 +246,7 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
                 Text(w.word, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Accent)
                 Transcription(w.transcription, MaterialTheme.typography.bodyMedium)
                 val sub = listOfNotNull(
-                    w.lemma.takeIf { it.isNotBlank() && !it.equals(w.word, ignoreCase = true) }?.let { "от «$it»" },
+                    w.lemma.takeIf { it.isNotBlank() && !it.equals(w.word, ignoreCase = true) }?.let { s.fromLemma(it) },
                     w.partOfSpeech.takeIf { it.isNotBlank() },
                 ).joinToString(" · ")
                 if (sub.isNotEmpty()) Text(sub, color = Muted, style = MaterialTheme.typography.bodySmall)
@@ -240,7 +254,7 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
             SpeakButton { onSpeak(w.word.ifBlank { w.lemma }) }
             Icon(
                 if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                contentDescription = if (expanded) "Свернуть" else "Развернуть",
+                contentDescription = if (expanded) s.collapse else s.expand,
                 tint = Muted,
             )
         }
@@ -253,7 +267,7 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
             }
             if (w.forms.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
-                SectionTitle(if (w.forms.size > 4) "Формы и времена" else "Формы")
+                SectionTitle(if (w.forms.size > 4) s.formsAndTenses else s.forms)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     w.forms.forEach { f ->
                         Column(
@@ -287,7 +301,7 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
                 }
             }
             Spacer(Modifier.height(12.dp))
-            SectionTitle("Примеры со словом")
+            SectionTitle(s.wordExamples)
             w.examples.forEachIndexed { i, ex ->
                 if (i > 0) Spacer(Modifier.height(8.dp))
                 ExampleRow(ex, onSpeak)
@@ -297,7 +311,7 @@ private fun WordCard(w: WordInfo, onSpeak: (String) -> Unit, moreLoading: Boolea
     }
 }
 
-/** Транскрипция под строкой с 🔊: "/IPA/ · [по-русски]". Пусто (старые записи) — ничего не показываем. */
+/** Transcription under the line with 🔊: "/IPA/ · [reading]". Empty (old entries): nothing is shown. */
 @Composable
 private fun Transcription(text: String, style: androidx.compose.ui.text.TextStyle) {
     if (text.isBlank()) return
@@ -311,6 +325,7 @@ private val TranscriptionColor = androidx.compose.ui.graphics.Color(0xFFB9A6F2)
 /** Ссылка «Ещё примеры»; во время загрузки — индикатор. */
 @Composable
 private fun MoreExamplesLink(loading: Boolean, onClick: () -> Unit) {
+    val s = LocalStrings.current
     Row(
         Modifier
             .padding(top = 6.dp)
@@ -322,11 +337,11 @@ private fun MoreExamplesLink(loading: Boolean, onClick: () -> Unit) {
         if (loading) {
             CircularProgressIndicator(Modifier.size(16.dp), color = ButtonBlue, strokeWidth = 2.dp)
             Spacer(Modifier.width(8.dp))
-            Text("Загружаю примеры…", color = Muted, style = MaterialTheme.typography.bodyMedium)
+            Text(s.loadingExamples, color = Muted, style = MaterialTheme.typography.bodyMedium)
         } else {
             Icon(Icons.Filled.Add, contentDescription = null, tint = ButtonBlue, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Ещё примеры", color = ButtonBlue, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            Text(s.moreExamples, color = ButtonBlue, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -375,10 +390,11 @@ private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit)
 
 @Composable
 private fun SpeakButton(onClick: () -> Unit) {
+    val s = LocalStrings.current
     IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
         Icon(
             Icons.AutoMirrored.Filled.VolumeUp,
-            contentDescription = "Озвучить",
+            contentDescription = s.speak,
             tint = Accent,
             modifier = Modifier.size(22.dp),
         )

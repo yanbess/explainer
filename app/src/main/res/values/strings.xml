@@ -1,5 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Explainer</string>
-    <string name="explain_action">Объяснить</string>
-    <string name="tile_label">Пузырь Explainer</string>
+    <string name="tile_label">Explainer</string>
+    <string name="explain_action">Explain</string>
 </resources>

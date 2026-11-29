@@ -1,4 +1,4 @@
-package com.explainer.app.bubble
+package com.explainer.app.overlay
 
 import android.annotation.SuppressLint
 import android.app.Service
@@ -34,14 +34,15 @@ import com.explainer.app.ui.PanelContent
 import com.explainer.app.ui.Screen
 
 /**
- * Панель Explainer как окно поверх всех приложений (не activity).
- * Касания выше панели уходят в приложение под ней (например, YouTube продолжает работать),
- * панель закрывается только кнопкой ⌄ или системной «Назад».
+ * Explainer floating window: a panel over all apps (not an activity).
+ * Touches above the panel go to the app under it (YouTube keeps working);
+ * the panel closes only with its ✕ button.
  */
 class OverlayPanel(
     private val service: Service,
     private val wm: WindowManager,
-    private val onHidden: () -> Unit,
+    private val onClose: () -> Unit,
+    private val onFullScreen: (entryId: String?, input: String?) -> Unit,
 ) {
     private val owner = OverlayOwner()
     private val vm: MainViewModel
@@ -64,10 +65,11 @@ class OverlayPanel(
                 // Система сдвигает окно поверх приложений вверх над клавиатурой только в режиме RESIZE.
                 // Для верхнего поля клавиатура должна ложиться поверх панели, для поля чата — поднимать её.
                 LaunchedEffect(vm.chatFocused) { setImeResize(vm.chatFocused) }
-                ExplainerTheme {
+                ExplainerTheme(vm.strings) {
                     PanelContent(
                         vm = vm,
-                        onMinimize = ::hide,
+                        onClose = onClose,
+                        onFullScreen = ::goFullScreen,
                         onResize = ::resizeBy,
                         onResizeEnd = ::saveHeight,
                     )
@@ -109,14 +111,11 @@ class OverlayPanel(
         runCatching { wm.addView(root, params) }.onSuccess { isShown = true }
     }
 
-    fun hide() {
-        if (!isShown) return
-        runCatching { wm.removeView(root) }
-        isShown = false
-        onHidden()
-    }
-
     fun explain(text: String) = vm.startWith(text)
+
+    fun restore(entryId: String?, input: String?) = vm.restore(entryId, input)
+
+    fun goFullScreen() = onFullScreen(vm.current?.id, vm.input.takeIf { it.isNotBlank() })
 
     fun destroy() {
         if (isShown) runCatching { wm.removeView(root) }
@@ -130,8 +129,9 @@ class OverlayPanel(
         runCatching { wm.updateViewLayout(root, params) }
     }
 
+    /** «Back» returns to the main screen of the panel; on it, the keyboard and «Back» go to the app below. */
     private fun onBack() {
-        if (vm.screen != Screen.Main) vm.navigate(Screen.Main) else hide()
+        if (vm.screen == Screen.History || vm.screen == Screen.Settings) vm.navigate(Screen.Main) else setFocusable(false)
     }
 
     // ---------- высота ----------

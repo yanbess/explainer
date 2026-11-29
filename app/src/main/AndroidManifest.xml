@@ -2,12 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- плавающий пузырь -->
+    <!-- floating window over other apps -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- голосовой ввод -->
+    <!-- voice input -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
@@ -39,7 +39,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Панель поверх приложений: из пузыря и из меню выделенного текста («Объяснить») -->
+        <!-- «Explain» in the text selection menu (bottom sheet when the floating window is not allowed) -->
         <activity
             android:name=".PanelActivity"
             android:exported="true"
@@ -57,14 +57,14 @@
         </activity>
 
         <activity
-            android:name=".bubble.BubbleStartActivity"
+            android:name=".overlay.OverlayStartActivity"
             android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity="com.explainer.app.panel"
             android:excludeFromRecents="true"
             android:noHistory="true" />
 
-        <!-- запрос разрешения на микрофон (в том числе из панели поверх приложений) -->
+        <!-- microphone permission request (also from the floating window) -->
         <activity
             android:name=".voice.MicPermissionActivity"
             android:exported="false"
@@ -74,16 +74,16 @@
             android:noHistory="false" />
 
         <service
-            android:name=".bubble.BubbleService"
+            android:name=".overlay.OverlayService"
             android:exported="false"
             android:foregroundServiceType="specialUse|microphone">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Floating bubble that opens a quick phrase-explanation panel over other apps" />
+                android:value="Floating phrase-explanation window shown over other apps until the user closes it" />
         </service>
 
         <service
-            android:name=".bubble.BubbleTileService"
+            android:name=".overlay.PanelTileService"
             android:exported="true"
             android:icon="@drawable/ic_tile"
             android:label="@string/tile_label"

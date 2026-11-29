@@ -1,4 +1,4 @@
-package com.explainer.app.bubble
+package com.explainer.app.overlay
 
 import android.content.Context
 import androidx.core.content.edit

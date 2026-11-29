@@ -1,20 +1,25 @@
 package com.explainer.app
 
 import android.app.Application
+import android.content.Context
+import com.explainer.app.data.AiClient
 import com.explainer.app.data.HistoryRepository
-import com.explainer.app.data.OpenAiClient
 import com.explainer.app.data.SettingsStore
+import com.explainer.app.i18n.Strings
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
-/** Общие для всего приложения объекты: основное окно и плавающая панель используют одну историю и настройки. */
+/** App-wide objects: the full-screen window and the floating window share history and settings. */
 class ExplainerApp : Application() {
 
     lateinit var settings: SettingsStore
         private set
     lateinit var history: HistoryRepository
         private set
-    val client = OpenAiClient()
+    val client = AiClient()
+
+    /** Interface texts in the current interface language. */
+    val strings: Strings get() = Strings.of(settings.uiLang)
 
     private val scope = MainScope()
 
@@ -23,5 +28,9 @@ class ExplainerApp : Application() {
         settings = SettingsStore(this)
         history = HistoryRepository(this)
         scope.launch { history.load() }
+    }
+
+    companion object {
+        fun get(context: Context): ExplainerApp = context.applicationContext as ExplainerApp
     }
 }

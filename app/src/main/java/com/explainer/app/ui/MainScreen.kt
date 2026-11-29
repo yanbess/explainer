@@ -30,10 +30,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.BubbleChart
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Settings
@@ -44,7 +45,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -72,18 +72,25 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.explainer.app.bubble.rememberBubbleToggle
-import com.explainer.app.data.TargetLang
+import com.explainer.app.data.Lang
+import com.explainer.app.i18n.LocalStrings
 import com.explainer.app.voice.VoiceInput
 import com.explainer.app.voice.rememberVoiceInput
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit)? = null) {
+fun MainScreen(
+    vm: MainViewModel,
+    inPanel: Boolean = false,
+    onClose: (() -> Unit)? = null,
+    onFullScreen: (() -> Unit)? = null,
+    onFloat: (() -> Unit)? = null,
+) {
+    val s = LocalStrings.current
     val focus = LocalFocusManager.current
     val listState = rememberLazyListState()
     val entry = vm.current
-    val voice = rememberVoiceInput()
+    val voice = rememberVoiceInput(s)
     // Клавиатура сдвигает окно только для поля чата; для верхнего поля она ложится поверх.
     val chatFocused = vm.chatFocused
     val chatVisible = entry != null && !vm.loading
@@ -107,28 +114,29 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
             .then(if (chatFocused) Modifier.imePadding() else Modifier)
     ) {
         TopAppBar(
-            title = { Text("Explainer", fontWeight = FontWeight.SemiBold) },
+            // in the floating window the buttons need the room
+            title = { if (!inPanel) Text("Explainer", fontWeight = FontWeight.SemiBold) },
             actions = {
-                LanguagePicker(vm.selectedLang, onSelect = vm::selectLang)
-                if (!inPanel) {
-                    val bubble = rememberBubbleToggle()
-                    IconButton(onClick = { bubble.set(!bubble.running) }) {
-                        Icon(
-                            Icons.Filled.BubbleChart,
-                            contentDescription = if (bubble.running) "Выключить пузырь" else "Включить пузырь",
-                            tint = if (bubble.running) ButtonBlue else LocalContentColor.current,
-                        )
+                LanguagePicker(vm.selectedLang, vm.learnChoices, vm.uiLang, onSelect = vm::selectLang)
+                if (onFloat != null) {
+                    IconButton(onClick = onFloat) {
+                        Icon(Icons.Filled.PictureInPictureAlt, contentDescription = s.floatingWindow)
+                    }
+                }
+                if (onFullScreen != null) {
+                    IconButton(onClick = onFullScreen) {
+                        Icon(Icons.Filled.OpenInFull, contentDescription = s.fullScreen)
                     }
                 }
                 IconButton(onClick = { vm.navigate(Screen.History) }) {
-                    Icon(Icons.Filled.History, contentDescription = "История")
+                    Icon(Icons.Filled.History, contentDescription = s.history)
                 }
                 IconButton(onClick = { vm.navigate(Screen.Settings) }) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+                    Icon(Icons.Filled.Settings, contentDescription = s.settings)
                 }
                 if (onClose != null) {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Свернуть")
+                        Icon(Icons.Filled.Close, contentDescription = s.close)
                     }
                 }
             },
@@ -144,16 +152,16 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
         InputBar(
             value = vm.input,
             onValueChange = { vm.input = it },
-            placeholder = "Фраза на испанском, английском или русском",
+            placeholder = s.inputPlaceholder,
             icon = Icons.Filled.ArrowDownward,
-            buttonDescription = "Объяснить",
+            buttonDescription = s.explain,
             enabled = vm.input.isNotBlank(),
             loading = vm.loading,
             imeAction = ImeAction.Search,
             voice = voice,
             voiceField = "input",
-            voiceLang = if (vm.selectedLang == TargetLang.EN) "en-US" else "es-ES",
-            voiceDescription = "Надиктовать (${vm.selectedLang.title.lowercase()})",
+            voiceLang = vm.selectedLang.locale,
+            voiceLangName = vm.selectedLang.inSentence(vm.uiLang),
             onSubmit = { voice.cancel(); focus.clearFocus(); vm.explain() },
             onClear = if (vm.input.isNotEmpty() || entry != null || vm.error != null) vm::clearAll else null,
         )
@@ -168,18 +176,18 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
-                vm.loading -> item { LoadingBlock("Разбираю фразу…") }
+                vm.loading -> item { LoadingBlock(s.analyzing) }
                 vm.error != null -> item { ErrorBlock(vm.error!!, onRetry = vm::explain) }
                 entry != null -> {
                     explanationItems(
-                        entry, vm.selectedLang.code,
+                        entry, vm.selectedLang.code, s,
                         onSpeak = vm::speak,
                         moreLoading = vm.moreLoading,
                         onMore = vm::loadMoreExamples,
                     )
-                    chatItems(entry.chat, vm.chatLoading, vm.chatError, onRetry = vm::retryChat)
+                    chatItems(entry.chat, vm.chatLoading, vm.chatError, s, onRetry = vm::retryChat)
                 }
-                else -> item { EmptyHint() }
+                else -> item { EmptyHint(vm.selectedLang.inSentence(vm.uiLang), vm.ui.inSentence(vm.uiLang)) }
             }
         }
 
@@ -189,17 +197,17 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
             InputBar(
                 value = vm.chatInput,
                 onValueChange = { vm.chatInput = it },
-                placeholder = "Спросите об этой фразе…",
+                placeholder = s.chatPlaceholder,
                 icon = Icons.Filled.ArrowUpward,
-                buttonDescription = "Отправить",
+                buttonDescription = s.send,
                 enabled = vm.chatInput.isNotBlank(),
                 loading = vm.chatLoading,
                 imeAction = ImeAction.Send,
                 voice = voice,
                 voiceField = "chat",
                 onFocusChange = { vm.chatFocused = it },
-                voiceLang = "ru-RU",
-                voiceDescription = "Надиктовать (русский)",
+                voiceLang = vm.ui.locale,
+                voiceLangName = vm.ui.inSentence(vm.uiLang),
                 onSubmit = { voice.cancel(); vm.sendChat() },
                 onClear = null,
             )
@@ -221,11 +229,12 @@ private fun InputBar(
     voice: VoiceInput,
     voiceField: String,
     voiceLang: String,
-    voiceDescription: String,
+    voiceLangName: String,
     onFocusChange: (Boolean) -> Unit = {},
     onSubmit: () -> Unit,
     onClear: (() -> Unit)?,
 ) {
+    val s = LocalStrings.current
     val listening = voice.activeField == voiceField
     Row(
         Modifier
@@ -238,7 +247,7 @@ private fun InputBar(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.weight(1f).onFocusChanged { onFocusChange(it.isFocused) },
-            placeholder = { Text(if (listening) "Говорите…" else placeholder, color = Muted) },
+            placeholder = { Text(if (listening) s.listening else placeholder, color = Muted) },
             maxLines = 4,
             shape = RoundedCornerShape(22.dp),
             trailingIcon = {
@@ -246,12 +255,13 @@ private fun InputBar(
                     MicButton(
                         listening = listening,
                         level = if (listening) voice.level else 0f,
-                        description = voiceDescription,
-                        onClick = { voice.toggle(voiceField, voiceLang, value, onValueChange) },
+                        description = s.dictate(voiceLangName),
+                        stopDescription = s.stopRecording,
+                        onClick = { voice.toggle(voiceField, voiceLang, voiceLangName, value, onValueChange) },
                     )
                     if (onClear != null) {
                         IconButton(onClick = { voice.cancel(); onClear() }) {
-                            Icon(Icons.Filled.Clear, contentDescription = "Стереть всё", tint = Muted)
+                            Icon(Icons.Filled.Clear, contentDescription = s.clearAll, tint = Muted)
                         }
                     }
                 }
@@ -266,7 +276,7 @@ private fun InputBar(
 
 /** Микрофон в поле ввода: во время записи — красный, с пульсацией по громкости голоса. */
 @Composable
-private fun MicButton(listening: Boolean, level: Float, description: String, onClick: () -> Unit) {
+private fun MicButton(listening: Boolean, level: Float, description: String, stopDescription: String, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (listening) 1f + level * 0.5f else 1f, label = "mic")
     IconButton(onClick = onClick) {
         Box(contentAlignment = Alignment.Center) {
@@ -281,7 +291,7 @@ private fun MicButton(listening: Boolean, level: Float, description: String, onC
             }
             Icon(
                 if (listening) Icons.Filled.Stop else Icons.Filled.Mic,
-                contentDescription = if (listening) "Остановить запись" else description,
+                contentDescription = if (listening) stopDescription else description,
                 tint = if (listening) MicRed else Muted,
             )
         }
@@ -321,25 +331,26 @@ private fun RoundIconButton(
 }
 
 @Composable
-private fun LanguagePicker(selected: TargetLang, onSelect: (TargetLang) -> Unit) {
+private fun LanguagePicker(selected: Lang, choices: List<Lang>, uiLang: String, onSelect: (Lang) -> Unit) {
+    val s = LocalStrings.current
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }, contentPadding = PaddingValues(start = 8.dp, end = 0.dp)) {
-            Text("${flag(selected)} ${selected.short}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
-            Icon(Icons.Filled.ArrowDropDown, contentDescription = "Выбрать язык", tint = MaterialTheme.colorScheme.onBackground)
+            Text("${selected.flag} ${selected.code.uppercase()}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground)
+            Icon(Icons.Filled.ArrowDropDown, contentDescription = s.chooseLanguage, tint = MaterialTheme.colorScheme.onBackground)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             Text(
-                "Изучаемый язык",
+                s.learningLanguage,
                 style = MaterialTheme.typography.labelMedium,
                 color = Muted,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
             )
-            TargetLang.entries.forEach { lang ->
+            choices.forEach { lang ->
                 DropdownMenuItem(
                     text = {
                         Text(
-                            "${flag(lang)}  ${lang.title}",
+                            "${lang.flag}  ${lang.name(uiLang)}",
                             fontWeight = if (lang == selected) FontWeight.Bold else FontWeight.Normal,
                         )
                     },
@@ -350,14 +361,9 @@ private fun LanguagePicker(selected: TargetLang, onSelect: (TargetLang) -> Unit)
     }
 }
 
-/** В основном окне — отступы под обе системные панели; в панели поверх приложений — только под нижнюю. */
+/** Full screen: padding for both system bars; floating window: only for the bottom one. */
 fun Modifier.screenInsets(inPanel: Boolean): Modifier =
     if (inPanel) this.navigationBarsPadding() else this.systemBarsPadding()
-
-fun flag(lang: TargetLang) = when (lang) {
-    TargetLang.ES -> "🇪🇸"
-    TargetLang.EN -> "🇬🇧"
-}
 
 @Composable
 fun LoadingBlock(text: String) {
@@ -373,29 +379,31 @@ fun LoadingBlock(text: String) {
 
 @Composable
 fun ErrorBlock(message: String, onRetry: () -> Unit) {
+    val s = LocalStrings.current
     Column(
         Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(14.dp))
             .padding(16.dp)
     ) {
-        Text("Не получилось", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
+        Text(s.errorTitle, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onErrorContainer)
         Spacer(Modifier.height(4.dp))
         Text(message, color = MaterialTheme.colorScheme.onErrorContainer)
-        TextButton(onClick = onRetry) { Text("Повторить") }
+        TextButton(onClick = onRetry) { Text(s.retry) }
     }
 }
 
 @Composable
-private fun EmptyHint() {
+private fun EmptyHint(target: String, ui: String) {
+    val s = LocalStrings.current
     Column(
         Modifier.fillMaxWidth().padding(top = 56.dp, start = 24.dp, end = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Введите слово или фразу", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+        Text(s.emptyTitle, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(8.dp))
         Text(
-            "Испанскую или английскую фразу объясню как есть. Русскую — переведу на выбранный язык и объясню перевод.",
+            s.emptyBody(target, ui),
             color = Muted,
             style = MaterialTheme.typography.bodyMedium,
             textAlign = TextAlign.Center,

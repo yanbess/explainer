@@ -2,23 +2,6 @@ package com.explainer.app.data
 
 import kotlinx.serialization.Serializable
 
-/** Изучаемый язык, выбираемый в выпадающем списке. */
-enum class TargetLang(val code: String, val title: String, val short: String) {
-    ES("es", "Испанский", "ES"),
-    EN("en", "Английский", "EN");
-
-    companion object {
-        fun fromCode(code: String?): TargetLang = entries.firstOrNull { it.code == code } ?: ES
-    }
-}
-
-fun languageName(code: String): String = when (code) {
-    "es" -> "испанский"
-    "en" -> "английский"
-    "ru" -> "русский"
-    else -> "другой язык"
-}
-
 @Serializable
 data class Example(
     val text: String = "",
@@ -38,7 +21,7 @@ data class WordForm(
 data class WordInfo(
     val word: String = "",
     val lemma: String = "",
-    /** Транскрипция слова: "/IPA/ · [по-русски]". */
+    /** Word transcription: "/IPA/ · [reading]". */
     val transcription: String = "",
     val partOfSpeech: String = "",
     val meaning: String = "",
@@ -52,9 +35,9 @@ data class Explanation(
     val detectedLanguage: String = "es",
     val targetLanguage: String = "es",
     val phrase: String = "",
-    /** Транскрипция фразы: "/IPA/ · [по-русски]". */
+    /** Phrase transcription: "/IPA/ · [reading]". */
     val transcription: String = "",
-    /** Что исправлено во вводе (ударения, ñ, ¿¡, пунктуация, грамматика); пусто — ошибок не было. */
+    /** What was fixed in the input (accents, special letters, punctuation, grammar); empty if nothing. */
     val corrections: String = "",
     val translation: String = "",
     val meaning: String = "",
@@ -80,6 +63,8 @@ data class HistoryEntry(
     val createdAt: Long,
     val input: String,
     val selectedLang: String,
+    /** Interface language at the time of the request: explanations are written in it. Old entries were Russian. */
+    val uiLang: String = "ru",
     val explanation: Explanation,
     val chat: List<ChatMessage> = emptyList(),
 )

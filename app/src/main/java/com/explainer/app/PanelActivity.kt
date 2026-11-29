@@ -28,17 +28,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import com.explainer.app.bubble.BubbleService
-import com.explainer.app.bubble.PanelPrefs
+import com.explainer.app.overlay.OverlayService
+import com.explainer.app.overlay.PanelPrefs
 import com.explainer.app.ui.ExplainerTheme
 import com.explainer.app.ui.MainViewModel
 import com.explainer.app.ui.PanelContent
 import com.explainer.app.ui.Screen
 
 /**
- * Пункт «Объяснить» в меню выделенного текста.
- * Если пузырь включён — текст уходит в панель поверх приложений, а эта activity сразу закрывается.
- * Если выключен — показывается панель снизу с затемнением (высоту можно менять, потянув за ручку).
+ * «Explain» in the text selection menu.
+ * With the «Display over other apps» permission the text goes to the floating window and this activity closes;
+ * without it a bottom sheet with a scrim is shown (its height can be changed by dragging the handle).
  */
 class PanelActivity : ComponentActivity() {
 
@@ -50,20 +50,20 @@ class PanelActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null && forwardToBubble(intent)) {
+        if (savedInstanceState == null && forwardToOverlay(intent)) {
             finish()
             return
         }
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
-            ExplainerTheme { PanelRoot(vm, onHide = ::hide) }
+            ExplainerTheme(vm.strings) { PanelRoot(vm, onHide = ::hide) }
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (forwardToBubble(intent)) {
+        if (forwardToOverlay(intent)) {
             hide()
             return
         }
@@ -73,24 +73,14 @@ class PanelActivity : ComponentActivity() {
     private fun selectedText(intent: Intent?) =
         intent?.getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
 
-    private fun forwardToBubble(intent: Intent?): Boolean {
+    private fun forwardToOverlay(intent: Intent?): Boolean {
         val text = selectedText(intent) ?: return false
-        if (!BubbleService.running.value) return false
-        return runCatching { BubbleService.explain(this, text) }.isSuccess
+        if (!OverlayService.canRun(this)) return false
+        return runCatching { OverlayService.explain(this, text) }.isSuccess
     }
 
     private fun handleIntent(intent: Intent?) {
         selectedText(intent)?.let { vm.startWith(it) }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        BubbleService.panelVisible.value = true
-    }
-
-    override fun onPause() {
-        super.onPause()
-        BubbleService.panelVisible.value = false
     }
 
     private fun hide() {
@@ -101,7 +91,7 @@ class PanelActivity : ComponentActivity() {
 @Composable
 private fun PanelRoot(vm: MainViewModel, onHide: () -> Unit) {
     val context = LocalContext.current
-    BackHandler { if (vm.screen != Screen.Main) vm.navigate(Screen.Main) else onHide() }
+    BackHandler { if (vm.screen == Screen.History || vm.screen == Screen.Settings) vm.navigate(Screen.Main) else onHide() }
 
     Box(Modifier.fillMaxSize()) {
         // затемнение: нажатие мимо панели — свернуть
@@ -117,7 +107,8 @@ private fun PanelRoot(vm: MainViewModel, onHide: () -> Unit) {
             val density = LocalDensity.current
             PanelContent(
                 vm = vm,
-                onMinimize = onHide,
+                onClose = onHide,
+                onFullScreen = null,
                 onResize = { dy ->
                     heightPx = (heightPx - dy).coerceIn(maxPx * PanelPrefs.MIN_FRACTION, maxPx * PanelPrefs.MAX_FRACTION)
                 },

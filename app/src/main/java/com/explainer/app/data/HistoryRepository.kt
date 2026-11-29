@@ -32,6 +32,8 @@ class HistoryRepository(context: Context) {
         loaded.complete(Unit)
     }
 
+    suspend fun awaitLoaded() = loaded.await()
+
     suspend fun upsert(entry: HistoryEntry) = mutate { list ->
         if (list.any { it.id == entry.id }) list.map { if (it.id == entry.id) entry else it }
         else listOf(entry) + list
