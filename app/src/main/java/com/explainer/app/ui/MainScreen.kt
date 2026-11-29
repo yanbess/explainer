@@ -85,9 +85,9 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
     val entry = vm.current
     val voice = rememberVoiceInput()
     // Клавиатура сдвигает окно только для поля чата; для верхнего поля она ложится поверх.
-    var chatFocused by remember { mutableStateOf(false) }
+    val chatFocused = vm.chatFocused
     val chatVisible = entry != null && !vm.loading
-    LaunchedEffect(chatVisible) { if (!chatVisible) chatFocused = false }
+    LaunchedEffect(chatVisible) { if (!chatVisible) vm.chatFocused = false }
     val imeBottom = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
     // сменили язык или открыли другую запись — прерываем диктовку
     LaunchedEffect(vm.selectedLang, entry?.id) { voice.cancel() }
@@ -197,7 +197,7 @@ fun MainScreen(vm: MainViewModel, inPanel: Boolean = false, onClose: (() -> Unit
                 imeAction = ImeAction.Send,
                 voice = voice,
                 voiceField = "chat",
-                onFocusChange = { chatFocused = it },
+                onFocusChange = { vm.chatFocused = it },
                 voiceLang = "ru-RU",
                 voiceDescription = "Надиктовать (русский)",
                 onSubmit = { voice.cancel(); vm.sendChat() },

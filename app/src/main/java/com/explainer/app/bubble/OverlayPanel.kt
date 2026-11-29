@@ -13,6 +13,7 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -60,6 +61,9 @@ class OverlayPanel(
         val ctx = ContextThemeWrapper(service, R.style.Theme_Explainer)
         val compose = ComposeView(ctx).apply {
             setContent {
+                // Система сдвигает окно поверх приложений вверх над клавиатурой только в режиме RESIZE.
+                // Для верхнего поля клавиатура должна ложиться поверх панели, для поля чата — поднимать её.
+                LaunchedEffect(vm.chatFocused) { setImeResize(vm.chatFocused) }
                 ExplainerTheme {
                     PanelContent(
                         vm = vm,
@@ -92,7 +96,7 @@ class OverlayPanel(
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.BOTTOM
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             windowAnimations = android.R.style.Animation_InputMethod
         }
     }
@@ -160,6 +164,14 @@ class OverlayPanel(
         }
 
     // ---------- фокус (клавиатура и «Назад») ----------
+
+    private fun setImeResize(resize: Boolean) {
+        val mode = if (resize) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+        else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+        if (params.softInputMode == mode) return
+        params.softInputMode = mode
+        if (isShown) runCatching { wm.updateViewLayout(root, params) }
+    }
 
     private var focusable = true
 

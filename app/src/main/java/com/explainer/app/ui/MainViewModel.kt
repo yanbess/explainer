@@ -55,6 +55,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var chatInput by mutableStateOf("")
+
+    /** В фокусе поле чата — тогда клавиатура поднимает окно; для верхнего поля она ложится поверх. */
+    var chatFocused by mutableStateOf(false)
     var chatLoading by mutableStateOf(false)
         private set
     var chatError by mutableStateOf<String?>(null)
