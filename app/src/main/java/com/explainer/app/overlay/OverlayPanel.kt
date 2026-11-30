@@ -101,8 +101,8 @@ class OverlayPanel(
             WindowManager.LayoutParams.MATCH_PARENT,
             targetHeight(PanelPrefs.heightFraction(service)),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // NOT_TOUCH_MODAL — касания вне панели получает приложение под ней;
-            // WATCH_OUTSIDE_TOUCH — узнаём о таком касании и отдаём клавиатуру/«Назад» тому приложению.
+            // NOT_TOUCH_MODAL: touches outside the panel go to the app below it;
+            // WATCH_OUTSIDE_TOUCH: we learn about such a touch and hand the keyboard and «Back» to that app.
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply {
@@ -151,7 +151,7 @@ class OverlayPanel(
         if (vm.screen == Screen.History || vm.screen == Screen.Settings) vm.navigate(Screen.Main) else setFocusable(false)
     }
 
-    // ---------- высота ----------
+    // ---------- height ----------
 
     private fun resizeBy(dy: Float) {
         if (!isShown) return
@@ -182,7 +182,7 @@ class OverlayPanel(
             dm.heightPixels
         }
 
-    // ---------- фокус (клавиатура и «Назад») ----------
+    // ---------- focus (keyboard and «Back») ----------
 
     /** Window height before it was raised for the keyboard; null when it is not raised. */
     private var imeBase: Int? = null
@@ -236,7 +236,7 @@ class OverlayPanel(
     }
 }
 
-/** Корневой контейнер окна: ловит касания вне панели и кнопку «Назад». */
+/** Root container of the window: catches touches outside the panel and the «Back» key. */
 @SuppressLint("ViewConstructor")
 private class PanelRootLayout(
     context: Context,
@@ -265,7 +265,7 @@ private class PanelRootLayout(
     }
 }
 
-/** Жизненный цикл для Compose в окне без activity. */
+/** Lifecycle for Compose in a window without an activity. */
 private class OverlayOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
     private val registry = LifecycleRegistry(this)
     private val savedState = SavedStateRegistryController.create(this)

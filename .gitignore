@@ -1,4 +1,4 @@
-# --- Gradle / сборка ---
+# --- Gradle / build ---
 .gradle/
 .kotlin/
 build/
@@ -12,12 +12,12 @@ captures/
 *.dex
 output-metadata.json
 
-# --- Локальные пути и секреты (НЕ коммитить) ---
+# --- Local paths and secrets (do NOT commit) ---
 local.properties
 secrets.properties
 *.env
 .env*
-# ключи подписи
+# signing keys
 *.jks
 *.keystore
 keystore.properties
@@ -33,7 +33,7 @@ google-services.json
 .claude/
 .fleet/
 
-# --- Логи и системные файлы ---
+# --- Logs and system files ---
 *.log
 *.hprof
 .DS_Store

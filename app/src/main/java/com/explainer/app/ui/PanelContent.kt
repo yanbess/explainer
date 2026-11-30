@@ -24,9 +24,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 
 /**
- * Содержимое панели (окно поверх приложений и панель из меню выделения):
- * сверху «ручка» — тянуть вверх/вниз, чтобы менять высоту; ниже — текущий экран.
- * onResize получает смещение пальца в пикселях (отрицательное — вверх).
+ * Panel content (the floating window and the text-selection panel):
+ * a handle at the top (drag up/down to change the height), then the current screen.
+ * onResize receives the finger offset in pixels (negative is up).
  */
 @Composable
 fun PanelContent(
@@ -55,8 +55,8 @@ fun PanelContent(
 }
 
 /**
- * Ручка изменения высоты. Берём экранные координаты пальца (rawY): сама ручка двигается вместе
- * с краем панели, и в её локальных координатах палец почти «стоит на месте».
+ * Resize handle. Uses the finger's screen coordinates (rawY): the handle moves together with
+ * the panel edge, so in its local coordinates the finger barely moves.
  */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable

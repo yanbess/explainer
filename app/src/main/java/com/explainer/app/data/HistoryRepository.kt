@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import java.io.File
 
-/** История запросов: JSON-файл во внутреннем хранилище приложения, новые записи сверху. */
+/** Request history: a JSON file in the app's internal storage, newest entries first. */
 class HistoryRepository(context: Context) {
 
     private val file = File(context.filesDir, "history.json")
@@ -44,7 +44,7 @@ class HistoryRepository(context: Context) {
     suspend fun clear() = mutate { emptyList() }
 
     private suspend fun mutate(block: (List<HistoryEntry>) -> List<HistoryEntry>) = withContext(Dispatchers.IO) {
-        loaded.await() // не затираем файл, пока история не прочитана
+        loaded.await() // do not overwrite the file before the history is loaded
         mutex.withLock {
             val updated = block(_entries.value)
             _entries.value = updated

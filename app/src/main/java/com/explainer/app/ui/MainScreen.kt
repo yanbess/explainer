@@ -109,7 +109,7 @@ fun MainScreen(
     val imeBottomPx = imeInsets.getBottom(density)
     val imeBottom = with(density) { imeBottomPx.toDp() }
     val liftChat = keyboardOverlays && chatFocused && imeBottomPx > 0
-    // сменили язык или открыли другую запись — прерываем диктовку
+    // the language changed or another entry was opened: stop dictation
     LaunchedEffect(vm.selectedLang, entry?.id) { voice.cancel() }
 
     // The keyboard covers the bottom of the floating window: scroll the conversation up by as much.
@@ -123,7 +123,7 @@ fun MainScreen(
         }
     }
 
-    // Новое объяснение — прокрутка в начало; новое сообщение чата — в конец.
+    // A new explanation scrolls to the top; a new chat message scrolls to the end.
     LaunchedEffect(entry?.id) { if (entry != null) listState.scrollToItem(0) }
     LaunchedEffect(entry?.chat?.size, vm.chatLoading) {
         val count = listState.layoutInfo.totalItemsCount
@@ -177,7 +177,7 @@ fun MainScreen(
             windowInsets = WindowInsets(0),
         )
 
-        // ---------- верхнее поле ввода (оформлено как нижнее) ----------
+        // ---------- top input field (styled like the bottom one) ----------
         InputBar(
             value = vm.input,
             onValueChange = { vm.input = it },
@@ -196,11 +196,11 @@ fun MainScreen(
         )
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-        // ---------- прокручиваемое объяснение + чат ----------
+        // ---------- scrolling explanation + chat ----------
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            // клавиатура поверх списка — даём докрутить содержимое до её верхнего края
+            // the keyboard covers the list: let the content scroll up to its top edge
             contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + if (chatFocused && !keyboardOverlays) 0.dp else imeBottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -220,7 +220,7 @@ fun MainScreen(
             }
         }
 
-        // ---------- закреплённое поле чата ----------
+        // ---------- pinned chat field ----------
         if (chatVisible) {
             // in the floating window the chat field is drawn on top of the list, right above the keyboard
             Column(if (liftChat) Modifier.offset { IntOffset(0, -imeBottomPx) } else Modifier) {
@@ -247,7 +247,7 @@ fun MainScreen(
     }
 }
 
-/** Строка ввода: скруглённое поле + круглая синяя кнопка со стрелкой. Используется сверху и снизу. */
+/** Input row: a rounded field and a round blue arrow button. Used at the top and at the bottom. */
 @Composable
 private fun InputBar(
     value: String,
@@ -306,7 +306,7 @@ private fun InputBar(
     }
 }
 
-/** Микрофон в поле ввода: во время записи — красный, с пульсацией по громкости голоса. */
+/** Microphone in the input field: red while recording, pulsing with the voice level. */
 @Composable
 private fun MicButton(listening: Boolean, level: Float, description: String, stopDescription: String, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (listening) 1f + level * 0.5f else 1f, label = "mic")

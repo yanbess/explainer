@@ -3,7 +3,7 @@ package com.explainer.app.overlay
 import android.content.Context
 import androidx.core.content.edit
 
-/** Высота панели (доля высоты экрана) — общая для окна поверх приложений и панели из меню выделения. */
+/** Panel height (fraction of the screen height), shared by the floating window and the text-selection panel. */
 object PanelPrefs {
     const val MIN_FRACTION = 0.25f
     const val MAX_FRACTION = 1f

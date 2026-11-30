@@ -5,7 +5,7 @@
         <item name="android:navigationBarColor">#FF121418</item>
     </style>
 
-    <!-- Прозрачная панель (для «Объяснить» из меню выделения, когда пузырь выключен) -->
+    <!-- Transparent panel (for «Explain» from the text selection menu without the floating window) -->
     <style name="Theme.Explainer.Panel" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>

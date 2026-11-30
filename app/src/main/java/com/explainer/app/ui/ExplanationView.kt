@@ -55,7 +55,7 @@ private val CardShape = RoundedCornerShape(16.dp)
 private val CorrectionBg = androidx.compose.ui.graphics.Color(0xFF1E3326)
 private val CorrectionFg = androidx.compose.ui.graphics.Color(0xFF8FD9A8)
 
-/** Ключ блока примеров для «Ещё примеры»: вся фраза или слово по индексу. */
+/** Key of an examples block for «More examples»: the whole phrase or a word by index. */
 const val PHRASE_EXAMPLES = "phrase"
 fun wordExamplesKey(index: Int) = "word-$index"
 
@@ -93,7 +93,7 @@ fun LazyListScope.explanationItems(
                 Text(entry.input, color = Muted, style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.height(2.dp))
             } else if (corrected) {
-                // что написал ученик — зачёркнуто, ниже правильный вариант
+                // what the learner wrote is struck through, the correct version is below
                 Text(
                     entry.input,
                     color = Muted,
@@ -322,7 +322,7 @@ private fun Transcription(text: String, style: androidx.compose.ui.text.TextStyl
 
 private val TranscriptionColor = androidx.compose.ui.graphics.Color(0xFFB9A6F2)
 
-/** Ссылка «Ещё примеры»; во время загрузки — индикатор. */
+/** «More examples» link; a progress indicator while loading. */
 @Composable
 private fun MoreExamplesLink(loading: Boolean, onClick: () -> Unit) {
     val s = LocalStrings.current

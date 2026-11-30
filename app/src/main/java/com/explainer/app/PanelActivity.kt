@@ -94,7 +94,7 @@ private fun PanelRoot(vm: MainViewModel, onHide: () -> Unit) {
     BackHandler { if (vm.screen == Screen.History || vm.screen == Screen.Settings) vm.navigate(Screen.Main) else onHide() }
 
     Box(Modifier.fillMaxSize()) {
-        // затемнение: нажатие мимо панели — свернуть
+        // scrim: a tap outside the panel hides it
         Box(
             Modifier
                 .fillMaxSize()
@@ -117,7 +117,7 @@ private fun PanelRoot(vm: MainViewModel, onHide: () -> Unit) {
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .height(with(density) { heightPx.toDp() })
-                    // касания по панели не должны доходить до затемнения под ней
+                    // touches on the panel must not reach the scrim below it
                     .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
             )
         }

@@ -10,20 +10,20 @@ import com.explainer.app.i18n.En
 import com.explainer.app.i18n.LocalStrings
 import com.explainer.app.i18n.Strings
 
-/** Акцент: заголовки слов, иконки озвучки. */
+/** Accent: word headings, speaker icons. */
 val Accent = Color(0xFFF2B84B)
 val Muted = Color(0xFFA3ACBA)
 
-/** Синий цвет кнопок «объяснить»/«отправить» и логотипа. */
+/** Blue of the «explain» / «send» buttons and the logo. */
 val ButtonBlue = Color(0xFF3390EC)
 val ButtonBlueDisabled = Color(0xFF2A3F55)
 
 private val DarkColors = darkColorScheme(
     primary = ButtonBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFF2B5278),        // мои сообщения в чате
+    primaryContainer = Color(0xFF2B5278),        // my chat messages
     onPrimaryContainer = Color(0xFFF1F5FA),
-    secondary = Color(0xFF8CC8FF),               // перевод, названия времён
+    secondary = Color(0xFF8CC8FF),               // translation, tense names
     onSecondary = Color(0xFF00213A),
     secondaryContainer = Color(0xFF1C3550),
     onSecondaryContainer = Color(0xFFD3E8FF),
@@ -33,9 +33,9 @@ private val DarkColors = darkColorScheme(
     onSurface = Color(0xFFECEFF3),
     surfaceVariant = Color(0xFF232832),
     onSurfaceVariant = Muted,
-    surfaceContainer = Color(0xFF1A1D23),        // карточки, панели ввода
-    surfaceContainerHigh = Color(0xFF22262E),    // ответы ИИ в чате
-    surfaceContainerHighest = Color(0xFF272C35), // формы слов
+    surfaceContainer = Color(0xFF1A1D23),        // cards, input bars
+    surfaceContainerHigh = Color(0xFF22262E),    // AI replies in the chat
+    surfaceContainerHighest = Color(0xFF272C35), // word forms
     outline = Color(0xFF3A404C),
     outlineVariant = Color(0xFF2C313B),
     error = Color(0xFFFF8A80),

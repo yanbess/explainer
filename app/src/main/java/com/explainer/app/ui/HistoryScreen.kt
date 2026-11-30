@@ -68,7 +68,7 @@ fun HistoryScreen(vm: MainViewModel, inPanel: Boolean = false) {
             actions = {
                 if (entries.isNotEmpty()) {
                     if (inPanel && confirmClear) {
-                        // В окне поверх приложений системный диалог показать нельзя — подтверждение прямо здесь.
+                        // A system dialog cannot be shown in the floating window, so the confirmation is inline.
                         TextButton(onClick = { vm.clearHistory(); confirmClear = false }) {
                             Text(s.deleteAllQuestion, color = MaterialTheme.colorScheme.error)
                         }

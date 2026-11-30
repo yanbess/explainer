@@ -22,25 +22,25 @@ import androidx.compose.ui.platform.LocalContext
 import com.explainer.app.i18n.Strings
 
 /**
- * Голосовой ввод через системный SpeechRecognizer (без диалога Google),
- * поэтому работает и в обычном окне, и в панели поверх других приложений.
- * Одновременно слушает только одно поле — [activeField].
+ * Voice input through the system SpeechRecognizer (no Google dialog),
+ * so it works both in a regular window and in the floating window over other apps.
+ * Only one field listens at a time: [activeField].
  */
 class VoiceInput(private val context: Context, private val strings: () -> Strings) {
 
-    /** Поле, которое сейчас слушает микрофон, или null. */
+    /** The field the microphone is listening for, or null. */
     var activeField by mutableStateOf<String?>(null)
         private set
 
-    /** Громкость речи 0..1 — для анимации кнопки. */
+    /** Speech level 0..1, for the button animation. */
     var level by mutableFloatStateOf(0f)
         private set
 
     private var recognizer: SpeechRecognizer? = null
 
     /**
-     * Начать распознавание для поля [field] на языке [langTag] (например "es-ES").
-     * [onText] получает уже готовый текст поля: то, что было до начала диктовки, + распознанное.
+     * Start recognition for [field] in [langTag] (e.g. "es-ES").
+     * [onText] receives the full field text: what was there before dictation plus the recognized text.
      */
     fun toggle(field: String, langTag: String, langName: String, currentText: String, onText: (String) -> Unit) {
         if (activeField == field) {
@@ -126,13 +126,13 @@ class VoiceInput(private val context: Context, private val strings: () -> String
         }
     }
 
-    /** Остановить запись — уже сказанное будет распознано. */
+    /** Stop recording; what was already said is recognized. */
     fun stop() {
         val r = recognizer ?: return
         runCatching { r.stopListening() }.onFailure { finish(r) }
     }
 
-    /** Прервать без результата. */
+    /** Cancel without a result. */
     fun cancel() {
         recognizer?.let(::finish)
     }

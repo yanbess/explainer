@@ -13,9 +13,9 @@ import com.explainer.app.i18n.Strings
 import com.explainer.app.overlay.OverlayService
 
 /**
- * Прозрачная activity, которая только спрашивает разрешение на микрофон.
- * Нужна, потому что из панели поверх приложений (это окно сервиса, а не activity)
- * запросить разрешение напрямую нельзя.
+ * Transparent activity that only asks for the microphone permission.
+ * Needed because the floating window (a service window, not an activity)
+ * cannot request permissions directly.
  */
 class MicPermissionActivity : Activity() {
 
@@ -32,7 +32,7 @@ class MicPermissionActivity : Activity() {
         if (granted) {
             OverlayService.refreshMic(this)
         } else if (!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)) {
-            // «больше не спрашивать» — система диалог не покажет, отправляем в настройки приложения
+            // «don't ask again»: the system will not show the dialog, so open the app settings
             Toast.makeText(this, Strings.of(ExplainerApp.get(this).settings.uiLang).micInSettings, Toast.LENGTH_LONG).show()
             runCatching {
                 startActivity(

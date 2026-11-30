@@ -8,13 +8,13 @@ import java.util.Locale
  */
 data class Lang(val code: String, val flag: String, val locale: String) {
 
-    /** Name of this language written in [inLang] (e.g. "испанский" for es in ru), capitalized. */
+    /** Name of this language written in [inLang] (e.g. "Spanisch" for es in de), capitalized. */
     fun name(inLang: String): String {
         val n = Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(inLang))
         return n.replaceFirstChar { it.titlecase(Locale.forLanguageTag(inLang)) }
     }
 
-    /** Name as used inside a sentence (lowercase in languages that write it so: "испанский", "inglés"). */
+    /** Name as used inside a sentence (lowercase in languages that write it so: "español", "inglés"). */
     fun inSentence(inLang: String): String =
         Locale.forLanguageTag(code).getDisplayLanguage(Locale.forLanguageTag(inLang))
 
