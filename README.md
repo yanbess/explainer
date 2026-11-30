@@ -26,7 +26,7 @@ Below the explanation there is an AI chat for follow-up questions.
 - **Spelling correction.** Missing accents, special letters and punctuation are fixed, and the app shows what was corrected.
 - **Voice input** in both fields. The top field listens in the language you learn, and the chat listens in your interface language.
 - **History.** All requests and their chats are kept on the device only.
-- **Floating window.** One button turns the app into a window over other apps. You can resize it by dragging its top edge, and the app underneath (for example, YouTube) keeps working. Close it with ✕, or switch back to full screen.
+- **Floating window.** One button turns the app into a window over other apps. You can resize it by dragging its top edge, and the app underneath (for example, YouTube) keeps working. It can hide to a small arrow at the right screen edge (tap the arrow to bring it back, drag it to move it). Close it with ✕, or switch back to full screen. The keyboard covers the window instead of pushing it up, and the chat field stays right above the keyboard.
 - **Quick Settings tile and text selection.** The «Explainer» tile opens the floating window. The «Explain» item in the text selection menu of any app sends the selected text to it.
 - **First-launch wizard** in three steps: interface language, language to learn, AI provider. Everything can be changed later in Settings.
 

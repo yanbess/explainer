@@ -90,6 +90,7 @@ class OverlayService : Service() {
 
     private lateinit var wm: WindowManager
     private var panel: OverlayPanel? = null
+    private var tab: EdgeTab? = null
     private var notification: Notification? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -108,12 +109,13 @@ class OverlayService : Service() {
             return
         }
         panel = runCatching {
-            OverlayPanel(this, wm, onClose = ::stopSelf, onFullScreen = ::openFullScreen)
+            OverlayPanel(this, wm, onClose = ::stopSelf, onFullScreen = ::openFullScreen, onMinimize = ::minimize)
         }.getOrNull()
         if (panel == null) {
             stopSelf()
             return
         }
+        tab = EdgeTab(this, wm, onOpen = ::showPanel)
         _running.value = true
         refreshTile(this)
     }
@@ -130,21 +132,23 @@ class OverlayService : Service() {
             ACTION_FULL -> p.goFullScreen()
             ACTION_MIC -> Unit
             ACTION_EXPLAIN -> {
-                p.show()
+                showPanel()
                 intent.getStringExtra(EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let { p.explain(it) }
             }
             ACTION_OPEN -> {
-                p.show()
+                showPanel()
                 val entry = intent.getStringExtra(EXTRA_ENTRY)
                 val input = intent.getStringExtra(EXTRA_INPUT)
                 if (entry != null || input != null) p.restore(entry, input)
             }
-            else -> p.show()
+            else -> showPanel()
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
+        tab?.hide()
+        tab = null
         panel?.destroy()
         panel = null
         _running.value = false
@@ -155,6 +159,18 @@ class OverlayService : Service() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         panel?.onConfigurationChanged()
+        tab?.onConfigurationChanged()
+    }
+
+    private fun showPanel() {
+        tab?.hide()
+        panel?.show()
+    }
+
+    /** The window hides and only an arrow at the right screen edge stays; tapping it brings the window back. */
+    private fun minimize() {
+        panel?.hide()
+        tab?.show()
     }
 
     private fun openFullScreen(entryId: String?, input: String?) {

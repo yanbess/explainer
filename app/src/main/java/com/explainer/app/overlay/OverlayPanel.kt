@@ -13,7 +13,11 @@ import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -43,6 +47,7 @@ class OverlayPanel(
     private val wm: WindowManager,
     private val onClose: () -> Unit,
     private val onFullScreen: (entryId: String?, input: String?) -> Unit,
+    private val onMinimize: () -> Unit,
 ) {
     private val owner = OverlayOwner()
     private val vm: MainViewModel
@@ -61,15 +66,19 @@ class OverlayPanel(
 
         val ctx = ContextThemeWrapper(service, R.style.Theme_Explainer)
         val compose = ComposeView(ctx).apply {
+            // the window is removed while hidden at the screen edge: keep its state until it is closed
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(owner))
             setContent {
-                // Система сдвигает окно поверх приложений вверх над клавиатурой только в режиме RESIZE.
-                // Для верхнего поля клавиатура должна ложиться поверх панели, для поля чата — поднимать её.
-                LaunchedEffect(vm.chatFocused) { setImeResize(vm.chatFocused) }
+                // The keyboard never moves the window: it covers the bottom of it. The window only
+                // grows (temporarily) when it is too low to keep the focused field above the keyboard.
+                val ime = WindowInsets.ime.getBottom(LocalDensity.current)
+                LaunchedEffect(ime, vm.chatFocused) { fitAboveIme(ime, vm.chatFocused) }
                 ExplainerTheme(vm.strings) {
                     PanelContent(
                         vm = vm,
                         onClose = onClose,
                         onFullScreen = ::goFullScreen,
+                        onMinimize = onMinimize,
                         onResize = ::resizeBy,
                         onResizeEnd = ::saveHeight,
                     )
@@ -99,7 +108,7 @@ class OverlayPanel(
         ).apply {
             gravity = Gravity.BOTTOM
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-            applyImeFit(this, resize = false)
+            applyImeFit(this)
             windowAnimations = android.R.style.Animation_InputMethod
         }
     }
@@ -109,6 +118,13 @@ class OverlayPanel(
         setFocusable(true, apply = false)
         params.height = targetHeight(PanelPrefs.heightFraction(service))
         runCatching { wm.addView(root, params) }.onSuccess { isShown = true }
+    }
+
+    fun hide() {
+        if (!isShown) return
+        runCatching { wm.removeView(root) }
+        isShown = false
+        imeBase = null
     }
 
     fun explain(text: String) = vm.startWith(text)
@@ -125,6 +141,7 @@ class OverlayPanel(
 
     fun onConfigurationChanged() {
         if (!isShown) return
+        imeBase = null
         params.height = targetHeight(PanelPrefs.heightFraction(service))
         runCatching { wm.updateViewLayout(root, params) }
     }
@@ -138,6 +155,7 @@ class OverlayPanel(
 
     private fun resizeBy(dy: Float) {
         if (!isShown) return
+        imeBase = null // the user picked a height by hand
         val h = screenHeight()
         params.height = (params.height - dy.toInt())
             .coerceIn((h * PanelPrefs.MIN_FRACTION).toInt(), (h * PanelPrefs.MAX_FRACTION).toInt())
@@ -166,24 +184,42 @@ class OverlayPanel(
 
     // ---------- фокус (клавиатура и «Назад») ----------
 
-    private fun setImeResize(resize: Boolean) {
-        val mode = if (resize) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-        else WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
-        if (params.softInputMode == mode) return
-        params.softInputMode = mode
-        applyImeFit(params, resize)
-        if (isShown) runCatching { wm.updateViewLayout(root, params) }
+    /** Window height before it was raised for the keyboard; null when it is not raised. */
+    private var imeBase: Int? = null
+
+    /**
+     * [overlap] is how much of the window the keyboard covers. When it covers the whole window
+     * (overlap == height) the real keyboard height is unknown, so the window grows step by step
+     * until the keyboard fits inside it with enough room above.
+     */
+    private fun fitAboveIme(overlap: Int, chatFocused: Boolean) {
+        if (!isShown) return
+        if (overlap <= 0) {
+            imeBase?.let { base ->
+                imeBase = null
+                params.height = base
+                runCatching { wm.updateViewLayout(root, params) }
+            }
+            return
+        }
+        val density = service.resources.displayMetrics.density
+        // chat field: the chat bar plus a bit of the conversation; top field: the top bar and the field
+        val room = ((if (chatFocused) 300 else 190) * density).toInt()
+        val need = (overlap + room).coerceAtMost(screenHeight())
+        if (params.height >= need) return
+        if (imeBase == null) imeBase = params.height
+        params.height = need
+        runCatching { wm.updateViewLayout(root, params) }
     }
 
     /**
-     * На Android 11+ положение окна задаётся через fitInsetsTypes: если в нём есть ime(),
-     * окно с gravity=BOTTOM система поднимает над клавиатурой. Указываем явно — тогда
-     * система не добавляет ime() сама (флаг FIT_INSETS_CONTROLLED ставится автоматически).
+     * On Android 11+ the window position follows fitInsetsTypes: with ime() in it a gravity=BOTTOM
+     * window is pushed up above the keyboard. Setting it explicitly keeps the system from adding
+     * ime() itself (FIT_INSETS_CONTROLLED is set automatically).
      */
-    private fun applyImeFit(p: WindowManager.LayoutParams, resize: Boolean) {
+    private fun applyImeFit(p: WindowManager.LayoutParams) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
-        val bars = android.view.WindowInsets.Type.systemBars()
-        p.fitInsetsTypes = if (resize) bars or android.view.WindowInsets.Type.ime() else bars
+        p.fitInsetsTypes = android.view.WindowInsets.Type.systemBars()
     }
 
     private var focusable = true

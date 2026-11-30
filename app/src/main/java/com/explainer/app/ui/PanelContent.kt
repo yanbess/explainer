@@ -33,6 +33,7 @@ fun PanelContent(
     vm: MainViewModel,
     onClose: () -> Unit,
     onFullScreen: (() -> Unit)?,
+    onMinimize: (() -> Unit)? = null,
     onResize: (Float) -> Unit,
     onResizeEnd: () -> Unit,
     modifier: Modifier = Modifier,
@@ -46,7 +47,7 @@ fun PanelContent(
         ResizeHandle(onResize, onResizeEnd)
         when (vm.screen) {
             Screen.Onboarding -> OnboardingScreen(vm, inPanel = true)
-            Screen.Main -> MainScreen(vm, inPanel = true, onClose = onClose, onFullScreen = onFullScreen)
+            Screen.Main -> MainScreen(vm, inPanel = true, onClose = onClose, onFullScreen = onFullScreen, onMinimize = onMinimize, keyboardOverlays = onMinimize != null)
             Screen.History -> HistoryScreen(vm, inPanel = true)
             Screen.Settings -> SettingsScreen(vm, inPanel = true)
         }

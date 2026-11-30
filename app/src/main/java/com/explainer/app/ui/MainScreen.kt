@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.KeyboardDoubleArrowRight
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
@@ -57,6 +59,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,19 +90,38 @@ fun MainScreen(
     onClose: (() -> Unit)? = null,
     onFullScreen: (() -> Unit)? = null,
     onFloat: (() -> Unit)? = null,
+    onMinimize: (() -> Unit)? = null,
+    /** Window over other apps: the keyboard covers it instead of resizing it. */
+    keyboardOverlays: Boolean = false,
 ) {
     val s = LocalStrings.current
     val focus = LocalFocusManager.current
     val listState = rememberLazyListState()
     val entry = vm.current
     val voice = rememberVoiceInput(s)
-    // Клавиатура сдвигает окно только для поля чата; для верхнего поля она ложится поверх.
+    // Full screen: the keyboard lifts the screen only for the chat field; for the top field it covers the list.
+    // Floating window: the keyboard always covers the window, and the chat field rides on top of the keyboard.
     val chatFocused = vm.chatFocused
     val chatVisible = entry != null && !vm.loading
     LaunchedEffect(chatVisible) { if (!chatVisible) vm.chatFocused = false }
-    val imeBottom = with(LocalDensity.current) { WindowInsets.ime.getBottom(this).toDp() }
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val imeBottomPx = imeInsets.getBottom(density)
+    val imeBottom = with(density) { imeBottomPx.toDp() }
+    val liftChat = keyboardOverlays && chatFocused && imeBottomPx > 0
     // сменили язык или открыли другую запись — прерываем диктовку
     LaunchedEffect(vm.selectedLang, entry?.id) { voice.cancel() }
+
+    // The keyboard covers the bottom of the floating window: scroll the conversation up by as much.
+    LaunchedEffect(keyboardOverlays && chatFocused) {
+        if (!(keyboardOverlays && chatFocused)) return@LaunchedEffect
+        var last = imeBottomPx
+        snapshotFlow { imeInsets.getBottom(density) }.collect { now ->
+            val d = now - last
+            last = now
+            if (d > 0) listState.scrollBy(d.toFloat())
+        }
+    }
 
     // Новое объяснение — прокрутка в начало; новое сообщение чата — в конец.
     LaunchedEffect(entry?.id) { if (entry != null) listState.scrollToItem(0) }
@@ -111,7 +135,7 @@ fun MainScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .screenInsets(inPanel)
-            .then(if (chatFocused) Modifier.imePadding() else Modifier)
+            .then(if (chatFocused && !keyboardOverlays) Modifier.imePadding() else Modifier)
     ) {
         TopAppBar(
             // in the floating window the buttons need the room
@@ -121,6 +145,11 @@ fun MainScreen(
                 if (onFloat != null) {
                     IconButton(onClick = onFloat) {
                         Icon(Icons.Filled.PictureInPictureAlt, contentDescription = s.floatingWindow)
+                    }
+                }
+                if (onMinimize != null) {
+                    IconButton(onClick = { voice.cancel(); focus.clearFocus(); onMinimize() }) {
+                        Icon(Icons.Filled.KeyboardDoubleArrowRight, contentDescription = s.toEdge)
                     }
                 }
                 if (onFullScreen != null) {
@@ -172,7 +201,7 @@ fun MainScreen(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
             // клавиатура поверх списка — даём докрутить содержимое до её верхнего края
-            contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + if (chatFocused) 0.dp else imeBottom),
+            contentPadding = PaddingValues(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp + if (chatFocused && !keyboardOverlays) 0.dp else imeBottom),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
@@ -193,6 +222,8 @@ fun MainScreen(
 
         // ---------- закреплённое поле чата ----------
         if (chatVisible) {
+            // in the floating window the chat field is drawn on top of the list, right above the keyboard
+            Column(if (liftChat) Modifier.offset { IntOffset(0, -imeBottomPx) } else Modifier) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             InputBar(
                 value = vm.chatInput,
@@ -211,6 +242,7 @@ fun MainScreen(
                 onSubmit = { voice.cancel(); vm.sendChat() },
                 onClear = null,
             )
+            }
         }
     }
 }

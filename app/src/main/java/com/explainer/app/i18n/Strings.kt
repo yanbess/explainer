@@ -22,6 +22,7 @@ open class Strings {
     open val floatingWindow = "Open as a floating window"
     open val fullScreen = "Full screen"
     open val close = "Close"
+    open val toEdge = "Hide to the screen edge"
     open val learningLanguage = "Language you're learning"
     open val chooseLanguage = "Choose language"
     open val errorTitle = "Something went wrong"
